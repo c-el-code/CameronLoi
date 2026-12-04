@@ -363,10 +363,9 @@ html,body{font-family:'Instrument Sans',system-ui,sans-serif}
 /* ---- 3D wafer stage ---- */
 .title{margin-bottom:36px}
 @media (min-width:768px){.title{margin-bottom:44px}}
-.stage3d{position:relative;width:min(92vw,640px);aspect-ratio:1;--tint:159,201,242}
+.stage3d{position:relative;container-type:inline-size;width:min(92vw,640px);aspect-ratio:1;--tint:159,201,242}
 .stage3d[data-k="experience"]{--tint:159,220,184}
 .stage3d[data-k="skills"]{--tint:187,166,232}
-.stage3d::before{content:'';position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,rgba(var(--tint),.38),transparent 68%);filter:blur(34px)}
 .stage3d canvas{position:absolute;inset:0;width:100%;height:100%}
 #chips{position:absolute;inset:0;transition:opacity .18s}
 #chips.hide{opacity:0;pointer-events:none}
@@ -383,3 +382,24 @@ html,body{font-family:'Instrument Sans',system-ui,sans-serif}
 .wtabs button:hover{color:var(--ink)}
 .wtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
 .wtabs button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+#view{position:absolute;inset:0;clip-path:circle(72% at 50% 50%);transition:clip-path .7s cubic-bezier(.2,.8,.2,1)}
+.stage3d.zoomed #view{clip-path:circle(50% at 50% 50%)}
+.stage3d .eyepiece{inset:0}
+.stage3d.zoomed .eyepiece{opacity:1}
+.chip{height:88px}
+.chip-media{position:absolute;inset:0}
+.chip-media[data-kind="logo"] img{padding:8px 8px 26px}
+.chip-media .ic{margin-bottom:16px}
+.chip-title{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);opacity:0;transition:opacity .25s}
+.stage3d.zoomed .chip-title{opacity:1;transition-delay:.3s}
+.wsep{width:1px;background:var(--line);margin:4px 0}
+.wtabs button[data-z]{font-variant-numeric:tabular-nums}
+
+/* ---- v16: no glow or shadow, content lives on the wafer, objective lens back ---- */
+.hit{position:absolute;left:0;top:0;width:100px;height:88px;background:transparent;border:0;border-radius:0}
+.hit:hover{outline:1px solid var(--ink)}
+.hit:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.stage3d .eyepiece{box-shadow:inset 0 0 0 clamp(3px,.9cqw,6px) #14171e,inset 0 0 0 clamp(4px,1cqw,7px) rgba(255,255,255,.14),inset 0 0 12cqw 3cqw rgba(5,8,15,.4)}
+.scope-btn[data-zoom="1"] .lens .ring{stroke:#94a3b8}
+#scope,.turret{margin-top:14px}
