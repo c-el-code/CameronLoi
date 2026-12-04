@@ -8,10 +8,11 @@
 <meta name="description" content="Portfolio of Cameron Loi: silicon design, cleanroom fabrication and embedded hardware.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="images/camel.png" type="image/png">
 <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('fab-run');</script>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 
@@ -20,7 +21,6 @@
     <a class="brand" href="#" aria-label="Home"><img src="images/camel.png" alt="" width="22" height="22"><b id="brand-name"></b></a>
     <div class="nav">
       <nav class="nav-links">
-        <button class="active" id="to-wafer">Wafer Explorer</button>
         <button class="link" data-open="contact">Contact</button>
       </nav>
     </div>
@@ -39,44 +39,15 @@
     <p id="hero-summary"></p>
   </div>
 
-  <div class="controls" id="controls">
-    <div class="deck">
-      <section class="deck-sec deck-wafer">
-        <p class="deck-label">Wafer</p>
-        <div class="dock" id="dock"><div class="cassette" id="tabs" role="group" aria-label="Wafer"></div></div>
-      </section>
-      <section class="deck-sec deck-obj scope nudge" id="scope">
-        <p class="deck-label">Objective lens</p>
-        <div class="turret" role="group" aria-label="Magnification">
-          <button class="scope-btn on" data-zoom="0" aria-pressed="true"><svg class="lens" viewBox="0 0 32 44" aria-hidden="true"><rect x="11.5" y="4" width="9" height="4.5" rx="1.2"/><path d="M8.5 8.5h15v14h-15z"/><path class="ring" d="M8.5 15.5h15"/><path d="M8.5 22.5l3.2 8.5h8.6l3.2-8.5"/><ellipse cx="16" cy="33.6" rx="4.4" ry="1.7"/></svg><span>1.25&times;</span></button>
-          <button class="scope-btn" data-zoom="1" aria-pressed="false"><svg class="lens" viewBox="0 0 32 44" aria-hidden="true"><rect x="11.5" y="1.5" width="9" height="4.5" rx="1.2"/><path d="M8.5 6h15v22h-15z"/><path class="ring" d="M8.5 12h15"/><path class="fine" d="M8.5 19h15"/><path d="M8.5 28l3.2 9h8.6l3.2-9"/><ellipse cx="16" cy="39.4" rx="4.4" ry="1.7"/></svg><span>5&times;</span></button>
-        </div>
-      </section>
-    </div>
-    <p class="scope-hint" id="scope-hint"></p>
+  <div class="stage3d" id="stage3d" data-k="projects">
+    <canvas id="c3d" aria-hidden="true"></canvas>
+    <div id="chips"></div>
   </div>
-
-  <div class="stage" id="stage">
-    <div class="halo" aria-hidden="true"></div>
-    <div class="viewport" id="viewport">
-      <div class="flipper" id="flipper">
-        <div class="wafer-rim" id="rim">
-          <div class="wafer">
-            <div id="layers"></div>
-            <div class="grain"></div>
-            <div class="wafer-edge"></div>
-            <div class="grid"><div class="grid-inner" id="grid"></div></div>
-            <div class="wafer-notch"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="eyepiece" aria-hidden="true">
-      <span class="hud">5X ZOOM</span>
-    </div>
-
-  </div>
+  <nav class="wtabs" id="tabs" aria-label="Sections">
+    <button data-k="projects" aria-pressed="true">Projects</button>
+    <button data-k="experience" aria-pressed="false">Experience</button>
+    <button data-k="skills" aria-pressed="false">Skills</button>
+  </nav>
 
 </main>
 
@@ -84,7 +55,7 @@
   <div class="card card-project">
     <div class="card-head">
       <div><h2 id="p-title"></h2><p id="p-meta"></p></div>
-      <button class="btn" data-close>Done<span class="btn-long"> Inspecting</span> <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5L20 7"/></svg></button>
+      <button class="btn" data-close>Close</button>
     </div>
     <div class="card-body">
       <div class="photo" id="p-photo"></div>
@@ -121,11 +92,11 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </a>
     </div>
-    <div class="contact-foot"><button class="btn" data-close>Done</button></div>
   </div>
 </div>
 
-<script src="data.js?v=12"></script>
-<script src="script.js?v=12"></script>
+<script src="data.js?v=13"></script>
+<script src="script.js?v=14"></script>
+<script type="module" src="wafer.js?v=14"></script>
 </body>
 </html>

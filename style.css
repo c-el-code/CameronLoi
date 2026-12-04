@@ -3,7 +3,7 @@
   --muted: #71717a;
   --line: #e4e4e7;
   --line-soft: #f1f1f4;
-  --glow: 99, 102, 241, .16;
+  --glow: 14, 14, 14, .16;
 }
 
 * { box-sizing: border-box; }
@@ -46,7 +46,7 @@ svg { display: block; }
 @property --r { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
 @property --e { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
 @property --fill { syntax: '<color>'; inherits: true; initial-value: #3b4256; }
-@property --stroke { syntax: '<color>'; inherits: true; initial-value: rgba(99, 102, 241, .85); }
+@property --stroke { syntax: '<color>'; inherits: true; initial-value: rgba(14, 14, 14, .85); }
 .fab { position: relative; isolation: isolate; }
 .fab-text { position: relative; z-index: 3; display: block; }
 .fab-glyphs { display: block; }
@@ -56,8 +56,8 @@ svg { display: block; }
 .fab-resist { z-index: 2; background: linear-gradient(180deg, rgba(253, 247, 239, .94), rgba(252, 241, 228, .92)); -webkit-mask-image: radial-gradient(circle farthest-corner at 50% 50%, #000 calc(var(--r) - 14%), transparent var(--r)); mask-image: radial-gradient(circle farthest-corner at 50% 50%, #000 calc(var(--r) - 14%), transparent var(--r)); transition: --r .65s cubic-bezier(.3, .7, .2, 1), opacity .55s ease, filter .4s ease; }
 .fab-mask { z-index: 2; inset: -.06em -.14em; transition: opacity .4s ease; }
 .fab-mask::before { content: ''; position: absolute; inset: -12px; --m: rgba(71, 85, 105, .6); background: linear-gradient(var(--m), var(--m)) 0 0 / 12px 1px no-repeat, linear-gradient(var(--m), var(--m)) 0 0 / 1px 12px no-repeat, linear-gradient(var(--m), var(--m)) 100% 0 / 12px 1px no-repeat, linear-gradient(var(--m), var(--m)) 100% 0 / 1px 12px no-repeat, linear-gradient(var(--m), var(--m)) 0 100% / 12px 1px no-repeat, linear-gradient(var(--m), var(--m)) 0 100% / 1px 12px no-repeat, linear-gradient(var(--m), var(--m)) 100% 100% / 12px 1px no-repeat, linear-gradient(var(--m), var(--m)) 100% 100% / 1px 12px no-repeat; transition: inset .7s cubic-bezier(.2, .8, .2, 1); }
-.fab-scan { position: absolute; z-index: 2; top: -.14em; bottom: -.14em; left: calc(var(--p) * 130% - 12%); width: 1px; opacity: clamp(0, calc(min(var(--p), 1 - var(--p)) * 10), 1); background: linear-gradient(180deg, transparent, rgba(99, 102, 241, .95) 16%, rgba(99, 102, 241, .95) 84%, transparent); box-shadow: 0 0 12px 1px rgba(99, 102, 241, .35); pointer-events: none; }
-.fab-scan::before { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 64px; background: linear-gradient(90deg, rgba(99, 102, 241, 0), rgba(99, 102, 241, .1)); }
+.fab-scan { position: absolute; z-index: 2; top: -.14em; bottom: -.14em; left: calc(var(--p) * 130% - 12%); width: 1px; opacity: clamp(0, calc(min(var(--p), 1 - var(--p)) * 10), 1); background: linear-gradient(180deg, transparent, rgba(14, 14, 14, .95) 16%, rgba(14, 14, 14, .95) 84%, transparent); box-shadow: 0 0 12px 1px rgba(14, 14, 14, .35); pointer-events: none; }
+.fab-scan::before { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 64px; background: linear-gradient(90deg, rgba(14, 14, 14, 0), rgba(14, 14, 14, .1)); }
 
 .fab:not([data-stage="done"]) { --p: 0; --e: 0%; }
 .fab:is([data-stage="5"], [data-stage="6"], [data-stage="7"], [data-stage="8"], [data-stage="done"]) { --p: 1; }
@@ -67,7 +67,7 @@ svg { display: block; }
 
 .fab-run .fab:not(.fab-done) .fab-glyphs { color: transparent; -webkit-text-stroke: 1px var(--stroke); background-image: linear-gradient(0deg, var(--fill) var(--e), transparent var(--e)); -webkit-background-clip: text; background-clip: text; -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--p) * 130% - 20%), transparent calc(var(--p) * 130%)); mask-image: linear-gradient(90deg, #000 calc(var(--p) * 130% - 20%), transparent calc(var(--p) * 130%)); transition: --fill .6s ease, --stroke .5s ease, --e .75s cubic-bezier(.4, 0, .2, 1); animation: fab-failsafe 0s 12s forwards; }
 @keyframes fab-failsafe { to { color: var(--ink); -webkit-text-stroke: 0; background: none; -webkit-mask-image: none; mask-image: none; } }
-.fab:is([data-stage="5"], [data-stage="6"]) .fab-glyphs { --stroke: rgba(79, 70, 229, .95); }
+.fab:is([data-stage="5"], [data-stage="6"]) .fab-glyphs { --stroke: rgba(14, 14, 14, .95); }
 .fab[data-stage="7"] .fab-glyphs { --stroke: rgba(59, 66, 86, .9); }
 .fab[data-stage="8"] .fab-glyphs { --stroke: rgba(9, 9, 11, 0); --fill: #09090b; }
 
@@ -87,7 +87,7 @@ svg { display: block; }
 .fab-track i { position: relative; height: 2px; border-radius: 2px; background: rgba(15, 23, 42, .1); overflow: hidden; }
 .fab-track b { position: absolute; inset: 0; background: #18181b; transform: scaleX(0); transform-origin: 0 50%; }
 .fab-track i.done b { transform: scaleX(1); }
-.fab-track i.on b { background: #6366f1; transform: scaleX(1); transition: transform var(--d, .5s) linear; }
+.fab-track i.on b { background: #0e0e0e; transform: scaleX(1); transition: transform var(--d, .5s) linear; }
 .title .fab-meta { display: flex; justify-content: center; gap: 10px; margin: 0; font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; }
 @media (min-width: 768px) { .title .fab-meta { font-size: 12px; } }
 .fab-num { color: #a1a1aa; }
@@ -96,7 +96,7 @@ svg { display: block; }
 @keyframes fab-swap { from { opacity: 0; transform: translateY(2px); } }
 
 /* wafer */
-.stage { position: relative; container-type: inline-size; width: 93%; max-width: 680px; aspect-ratio: 1; margin: 0 0 4px; user-select: none; --z: 1; --glow: 99, 102, 241, .26; }
+.stage { position: relative; container-type: inline-size; width: 93%; max-width: 680px; aspect-ratio: 1; margin: 0 0 4px; user-select: none; --z: 1; --glow: 14, 14, 14, .26; }
 @media (min-width: 1024px) { .stage { max-width: 640px; } }
 .halo { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, .03), 0 24px 54px -8px rgba(15, 23, 42, .09), 0 40px 100px -12px rgba(var(--glow)); transition: box-shadow .5s ease, opacity .5s ease; }
 .stage.zoomed .halo { opacity: 0; }
@@ -204,7 +204,7 @@ svg { display: block; }
 
 
 /* magnification */
-@keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, .5); } 50% { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0); } }
+@keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(14, 14, 14, .5); } 50% { box-shadow: 0 0 0 8px rgba(14, 14, 14, 0); } }
 @keyframes hint-in { from { opacity: 0; transform: translateY(4px); } }
 
 /* control deck */
@@ -333,3 +333,53 @@ html.lock { overflow: hidden; }
 
 @media (max-width: 639px) { .fab-layers { inset: -.1em -.14em; } .fab-mask::before { inset: -6px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* ---- token pass: one radius, one border, neutral chrome, thin-film tints ---- */
+:root{--ink:#0e0e0e;--muted:#66666b;--line:#d9d9d6;--line-soft:#ebebe8;--r:2px}
+html,body{font-family:'Instrument Sans',system-ui,sans-serif}
+.title h1{font-weight:600;letter-spacing:-.03em}
+.portrait,.portrait img,.deck,.card,.photo,.btn,.close,.contact-row,.contact-icon,.tags span,.cell,.die{border-radius:var(--r)}
+.portrait{box-shadow:none;border-color:var(--line)}
+.card{box-shadow:0 20px 50px -20px rgba(0,0,0,.3)}
+.deck-label,.slot-no,.hud{display:none}
+.nav-links{text-transform:none;letter-spacing:0;font-size:14px}
+.field h3,.contact-label{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--ink)}
+.title .fab-meta{font:500 13px/1 'Instrument Sans',sans-serif;letter-spacing:0;text-transform:none}
+.die-code{font-family:inherit;font-weight:500;letter-spacing:0}
+.tags{gap:0 6px}
+.tags span{border:0;background:none;padding:0;font-size:15px;color:var(--muted)}
+.tags span:not(:last-child)::after{content:','}
+.card-head{background:none}
+.card-head .btn,.btn{color:var(--ink);background:none;box-shadow:inset 0 0 0 1px var(--line);padding:8px 14px;font-size:14px;font-weight:500}
+.card-head .btn:hover,.btn:hover{background:var(--line-soft)}
+.close{border-radius:var(--r)}
+.contact-icon{background:none;color:var(--ink);border:1px solid var(--line)}
+.contact-icon.in{background:none}
+.ic.ic-cat{--fg:var(--ink);background:none;color:var(--ink);box-shadow:none}
+.ic-cat svg{stroke-width:1.1;stroke-linecap:butt;stroke-linejoin:miter}
+.stage[data-aura="projects"]{--glow:70,90,170,.28}
+.stage[data-aura="experience"]{--glow:176,138,52,.3}
+.stage[data-aura="skills"]{--glow:150,80,125,.28}
+
+/* ---- 3D wafer stage ---- */
+.title{margin-bottom:36px}
+@media (min-width:768px){.title{margin-bottom:44px}}
+.stage3d{position:relative;width:min(92vw,640px);aspect-ratio:1;--tint:159,201,242}
+.stage3d[data-k="experience"]{--tint:159,220,184}
+.stage3d[data-k="skills"]{--tint:187,166,232}
+.stage3d::before{content:'';position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,rgba(var(--tint),.38),transparent 68%);filter:blur(34px)}
+.stage3d canvas{position:absolute;inset:0;width:100%;height:100%}
+#chips{position:absolute;inset:0;transition:opacity .18s}
+#chips.hide{opacity:0;pointer-events:none}
+.chip{position:absolute;left:0;top:0;width:100px;height:100px;display:flex;flex-direction:column;overflow:hidden;text-align:left;background:#fff;border:1px solid rgba(255,255,255,.95);border-radius:var(--r);box-shadow:0 8px 16px -8px rgba(0,0,0,.4);will-change:transform}
+.chip:hover{outline:1px solid var(--ink)}
+.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.chip-media{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.chip-media img{width:100%;height:100%;object-fit:cover}
+.chip-media[data-kind="logo"] img{object-fit:contain;padding:10px}
+.chip-media .ic{font-size:38px}
+.chip-title{padding:6px 7px 7px;font-size:11.5px;font-weight:600;line-height:1.15;border-top:1px solid var(--line-soft)}
+.wtabs{display:flex;gap:28px;font-size:15px;margin-top:6px}
+.wtabs button{color:var(--muted);padding:4px 0;border-bottom:1px solid transparent}
+.wtabs button:hover{color:var(--ink)}
+.wtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+.wtabs button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
