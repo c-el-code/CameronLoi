@@ -160,12 +160,22 @@ svg { display: block; }
     transform: translate(-50%, -50%);
     transition: left .5s ease, top .5s ease, width .5s ease, height .5s ease, transform .5s ease, opacity .4s ease;
 }
+.die-photo {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    pointer-events: none;
+    transition: opacity .4s ease;
+}
 .die-icons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4cqw; }
 .die-icons .ic { font-size: 26cqw; }
 .die-icons[data-n="1"] .ic { font-size: 50cqw; }
 .die-icons[data-n="2"] .ic { font-size: 34cqw; }
 .die-icons[data-n="3"] .ic { font-size: 24cqw; }
-.die.has-photo .die-logo { left: 0; top: 0; width: 100%; height: 100%; transform: none; object-fit: contain; object-position: center; }
 .die-thumb { position: absolute; z-index: 1; right: 6cqw; bottom: 6cqw; width: 42cqw; height: 26cqw; object-fit: cover; border-radius: 3cqw; border: 1px solid rgba(15, 23, 42, .14); box-shadow: 0 1cqw 3cqw -1cqw rgba(15, 23, 42, .35); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 .stage.zoomed .die-logo, .stage.zoomed .die-icons {
     left: 100%;
@@ -178,7 +188,7 @@ svg { display: block; }
 .stage.zoomed .die-icons { justify-content: flex-end; align-items: flex-end; gap: 2cqw; }
 .stage.zoomed .die-icons .ic { font-size: 10cqw; }
 .stage.zoomed .die-icons[data-n="1"] .ic { font-size: 27cqw; }
-.stage.zoomed .die.has-photo .die-logo { left: 0; top: 0; width: 100%; height: 100%; transform: none; opacity: 0; }
+.stage.zoomed .die-photo { opacity: 0; }
 .stage.zoomed .die-thumb { opacity: 1; transition-delay: .3s; }
 @media (min-width: 640px) { .stage.zoomed .die-logo, .stage.zoomed .die-icons { width: calc(62cqw * var(--ts)); height: calc(34cqw * var(--ts)); transform: translate(calc(-100% - 5cqw), calc(-100% - 5cqw)); } .die-thumb { right: 5cqw; bottom: 5cqw; width: calc(40cqw * var(--ts)); height: calc(25cqw * var(--ts)); } }
 .die-code, .die-text { opacity: 0; transition: opacity .4s ease; }

@@ -64,13 +64,13 @@ function iconsHtml(items) {
 }
 
 function imgHtml(src, cls) {
-  return `<img class="${cls}" src="${src}" alt="" loading="lazy" onerror="this.remove()">`;
+  return `<img class="${cls}" src="${src}" alt="" decoding="async" onerror="this.remove()">`;
 }
 
 function dieMarks(die, wafer) {
   if (wafer === 'skills') return { kind: 'icons', html: iconsHtml([categoryHtml(die)]) };
   if (die.logo) return { kind: 'logo', html: imgHtml(die.logo, 'die-logo') };
-  if (die.image) return { kind: 'photo', html: imgHtml(die.image, 'die-logo') + imgHtml(die.image, 'die-thumb') };
+  if (die.image) return { kind: 'photo', html: imgHtml(die.image, 'die-photo') + imgHtml(die.image, 'die-thumb') };
   return { kind: '', html: '' };
 }
 
@@ -255,6 +255,8 @@ function fillDies(key, animate) {
       return;
     }
     const marks = dieMarks(die, key);
+    const media = marks.kind === 'photo' || marks.kind === 'logo' ? marks.html : '';
+    const icons = marks.kind === 'icons' ? marks.html : '';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'die' + (marks.kind ? ` has-${marks.kind}` : '') + (animate ? ' entering' : '');
@@ -262,8 +264,8 @@ function fillDies(key, animate) {
     btn.title = die.title;
     btn.setAttribute('aria-label', `Inspect ${die.title}`);
     btn.innerHTML = `
-      <span class="die-inner"><span class="die-body">
-        <span class="die-top"><span class="die-code">${die.code}</span>${marks.html}</span>
+      <span class="die-inner">${media}<span class="die-body">
+        <span class="die-top"><span class="die-code">${die.code}</span>${icons}</span>
         <span class="die-text"><span class="die-title">${die.title}</span><span class="die-sub">${die.subtitle || ''}</span></span>
       </span></span>`;
     btn.addEventListener('click', () => (zoomed ? openProject(die) : setZoom(true)));
