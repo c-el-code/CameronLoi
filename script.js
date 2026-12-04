@@ -1,62 +1,88 @@
 const $ = (id) => document.getElementById(id);
 const keys = Object.keys(WAFERS);
-const CENTER = 8;
+const SIZE = 17;
+const FADE_MS = 190;
 
 let current = keys[0];
-let currentView = 'wafer';
-let activeDieIndex = -1;
 let switching = false;
 let lastFocus = null;
 let zoomed = false;
-
+let zoomUsed = false;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const sleep = wait;
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const FIT_PARTS = ['.die-title', '.die-code', '.die-sub'];
+const BADGES = {
+  'Python': ['Py', '#3776ab'],
+  'MATLAB': ['ML', '#e16919'],
+  'French (Proficient)': 'flag',
+  'CAD (SolidWorks)': ['SW', '#d4202a'],
+  'Microsoft Office (Excel, Word, PowerPoint)': ['Of', '#d83b01'],
+  'Power BI': ['BI', '#f2c811', '#1a1a1a'],
+  'Firebase': ['Fb', '#ffa000', '#1a1a1a'],
+  'Vercel': ['V', '#000000'],
+  'Git': ['Git', '#f05032'],
+  'KiCad': ['Ki', '#314cb6'],
+  'ESP32': ['ESP', '#e7352c'],
+  'React': ['Re', '#20232a', '#61dafb'],
+  'C++': ['C++', '#00599c']
+};
 
-/* Minimalist etched silicon MEMS / IC test-structure motifs for Skills dies */
-const DIE_PATTERNS = [
-  '<rect x="6" y="6" width="52" height="36" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M14 14h14v20H14zM36 14h14v20H36zM28 24h8" fill="none" stroke="currentColor" stroke-width="1.3"/>',
-  '<path d="M8 10h48M8 18h48M8 26h48M8 34h48" stroke="currentColor" stroke-width="1.2"/><rect x="16" y="14" width="10" height="16" fill="#fff" stroke="currentColor" stroke-width="1.3"/><rect x="38" y="14" width="10" height="16" fill="#fff" stroke="currentColor" stroke-width="1.3"/>',
-  '<path d="M8 24h10l4-10 6 20 6-20 6 20 4-10h12" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="18" cy="24" r="2.2" fill="currentColor"/><circle cx="46" cy="24" r="2.2" fill="currentColor"/>',
-  '<rect x="18" y="10" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="25" y="17" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M24 4v6M32 4v6M40 4v6M24 38v6M32 38v6M40 38v6M12 18h6M12 24h6M12 30h6M46 18h6M46 24h6M46 30h6" stroke="currentColor" stroke-width="1.2"/>',
-  '<path d="M10 34h44M14 26h36M18 18h28M22 10h20" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 34v5h44v-5" fill="none" stroke="currentColor" stroke-width="1.2"/>',
-  '<circle cx="32" cy="24" r="16" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="32" cy="24" r="9" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M10 24h44M32 4v40" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>',
-  '<path d="M10 12h12v24h10V12h10v24h12" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="12" r="2.3" fill="currentColor"/><circle cx="54" cy="36" r="2.3" fill="currentColor"/>',
-  '<rect x="8" y="8" width="48" height="32" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M16 8v32M24 8v32M32 8v32M40 8v32M48 8v32" stroke="currentColor" stroke-width="1" opacity=".6"/><circle cx="32" cy="24" r="6" fill="#fff" stroke="currentColor" stroke-width="1.4"/>'
-];
+/* Outline icons for the Skills chips. The key is matched against the chip's title
+   (or an optional `icon: "Materials"` field in data.js). */
+const CATEGORY_ICONS = {
+  'Languages': '<path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>',
+  'Software & Tools': '<path d="M13 7 8.7 2.7a2.41 2.41 0 0 0-3.4 0L2.7 5.3a2.41 2.41 0 0 0 0 3.4L7 13"/><path d="m8 6 2-2"/><path d="m18 16 2-2"/><path d="m17 11 4.3 4.3c.94.94.94 2.46 0 3.4l-2.6 2.6c-.94.94-2.46.94-3.4 0L11 17"/><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  'Circuits': '<path d="M2 12h3c1.2 0 1.8-1 2.6-4.2.8-3.2 1.7-4.3 2.6-1.4 1.3 4.3 2.2 13.2 3.6 13.2.9 0 1.3-3.4 1.8-5.8.3-1.3.8-1.8 1.6-1.8H22"/>',
+  'Semiconductor': '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+  'Microfabrication': '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  'Characterization': '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>',
+  'Materials': '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
+  'Machining': '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'
+};
+const DEFAULT_ICON = '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/>';
+const normKey = (s) => String(s || '').toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z&]+/g, ' ').trim();
 
-function patternSvg(index) {
-  const path = DIE_PATTERNS[index % DIE_PATTERNS.length];
-  return `<svg class="die-pattern" viewBox="0 0 64 48" aria-hidden="true">${path}</svg>`;
+function badgeHtml(tag) {
+  const b = BADGES[tag];
+  if (!b) return '';
+  if (b === 'flag') return '<i class="ic ic-flag" aria-hidden="true"></i>';
+  const [text, bg, fg] = b;
+  return `<i class="ic" aria-hidden="true" style="--bg:${bg};--fg:${fg || '#fff'};--n:${text.length}"><b>${text}</b></i>`;
+}
+
+function categoryHtml(die) {
+  const names = Object.keys(CATEGORY_ICONS);
+  const wants = [die.icon, die.title, die.heading, die.subtitle].map(normKey).filter(Boolean);
+  let key = names.find((k) => wants.includes(normKey(k)));
+  if (!key) key = names.find((k) => wants.some((w) => w.includes(normKey(k))));
+  const path = key ? CATEGORY_ICONS[key] : DEFAULT_ICON;
+  return `<i class="ic ic-cat" aria-hidden="true"><svg viewBox="0 0 24 24">${path}</svg></i>`;
+}
+
+function iconsHtml(items) {
+  return `<span class="die-icons" data-n="${items.length}">${items.join('')}</span>`;
 }
 
 function imgHtml(src, cls) {
   return `<img class="${cls}" src="${src}" alt="" loading="lazy" onerror="this.remove()">`;
 }
 
-function dieMarks(die, wafer, index) {
-  if (wafer === 'skills') {
-    return { kind: 'pattern', html: patternSvg(index), thumb: patternSvg(index) };
-  }
-  if (die.logo) {
-    return { kind: 'logo', html: imgHtml(die.logo, 'die-logo'), thumb: imgHtml(die.logo, 'is-logo') };
-  }
-  if (die.image) {
-    return { kind: 'photo', html: imgHtml(die.image, 'die-photo'), thumb: imgHtml(die.image, '') };
-  }
-  return { kind: 'pattern', html: patternSvg(index), thumb: patternSvg(index) };
+function dieMarks(die, wafer) {
+  if (wafer === 'skills') return { kind: 'icons', html: iconsHtml([categoryHtml(die)]) };
+  if (die.logo) return { kind: 'logo', html: imgHtml(die.logo, 'die-logo') };
+  if (die.image) return { kind: 'photo', html: imgHtml(die.image, 'die-logo') + imgHtml(die.image, 'die-thumb') };
+  return { kind: '', html: '' };
 }
 
-/* Original photolithography hero animation */
 const FAB_STEPS = [
   ['Substrate', 400], ['Deposition', 650], ['Spin coat', 600], ['Mask align', 550], ['Exposure', 850],
-  ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650]
+  ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650],
 ];
 const FAB_SLOW = 0.9;
 const FAB_REPLAY_MS = 9000;
 const FAB_LEAD_MS = 1500;
 const FAB_TAIL_MS = 1500;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let heroInView = true;
 
 function buildHero() {
@@ -156,125 +182,6 @@ async function runFab() {
   }
 }
 
-/* 3D interactive tilt + live optical thin-film diffraction canvas */
-const WAFER_PALETTES = {
-  projects: [
-    'rgba(129, 140, 248, 0.36)',
-    'rgba(56, 189, 248, 0.34)',
-    'rgba(192, 132, 252, 0.28)',
-    'rgba(165, 243, 252, 0.32)'
-  ],
-  experience: [
-    'rgba(52, 211, 153, 0.36)',
-    'rgba(45, 212, 191, 0.34)',
-    'rgba(56, 189, 248, 0.28)',
-    'rgba(167, 243, 208, 0.32)'
-  ],
-  skills: [
-    'rgba(250, 204, 21, 0.32)',
-    'rgba(251, 146, 60, 0.28)',
-    'rgba(244, 114, 182, 0.22)',
-    'rgba(253, 230, 138, 0.30)'
-  ]
-};
-
-const tilt = { curX: 2.5, curY: -2, targetX: 2.5, targetY: -2, hover: false, lx: 36, ly: 26, curLx: 36, curLy: 26 };
-let fxCtx = null;
-let fxSize = 480;
-
-function initWaferFx() {
-  const canvas = $('wafer-fx');
-  if (!canvas) return;
-  canvas.width = fxSize;
-  canvas.height = fxSize;
-  fxCtx = canvas.getContext('2d');
-}
-
-function drawWaferFx() {
-  if (!fxCtx) return;
-  const ctx = fxCtx;
-  const s = fxSize;
-  const cx = s / 2;
-  const cy = s / 2;
-  const pal = WAFER_PALETTES[current] || WAFER_PALETTES.projects;
-
-  ctx.clearRect(0, 0, s, s);
-
-  const lx = (tilt.curLx / 100) * s;
-  const ly = (tilt.curLy / 100) * s;
-  const angle = Math.atan2(ly - cy, lx - cx);
-
-  // 1. Broad, soft thin-film oxide interference gradient across silicon (no harsh rays or spotlight)
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 0.72;
-  const bandGrad = ctx.createLinearGradient(
-    cx - Math.cos(angle) * cx,
-    cy - Math.sin(angle) * cy,
-    cx + Math.cos(angle) * cx,
-    cy + Math.sin(angle) * cy
-  );
-  const shift = tilt.curY * 0.01;
-  bandGrad.addColorStop(0, 'rgba(15, 23, 42, 0)');
-  bandGrad.addColorStop(Math.max(0.08, 0.24 + shift), pal[0]);
-  bandGrad.addColorStop(Math.max(0.18, 0.50 + shift), pal[1]);
-  bandGrad.addColorStop(Math.min(0.90, 0.76 + shift), pal[2]);
-  bandGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-  ctx.fillStyle = bandGrad;
-  ctx.fillRect(0, 0, s, s);
-  ctx.restore();
-
-  // 2. Subtle concentric wafer spin-polish micro-rings
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
-  ctx.lineWidth = 1;
-  for (let r = 36; r < cx; r += 26) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function tick3D() {
-  const stage = $('stage');
-  if (stage && !stage.hidden) {
-    const canTilt = !zoomed && !switching && !reduceMotion();
-    if (!canTilt) {
-      tilt.targetX = 0;
-      tilt.targetY = 0;
-      tilt.lx = 36;
-      tilt.ly = 26;
-    } else if (!tilt.hover) {
-      // Calm resting 3D angle and steady overhead light
-      tilt.targetX = 2.5;
-      tilt.targetY = -2;
-      tilt.lx = 36;
-      tilt.ly = 26;
-    }
-
-    tilt.curX += (tilt.targetX - tilt.curX) * 0.08;
-    tilt.curY += (tilt.targetY - tilt.curY) * 0.08;
-    tilt.curLx += (tilt.lx - tilt.curLx) * 0.08;
-    tilt.curLy += (tilt.ly - tilt.curLy) * 0.08;
-
-    stage.style.setProperty('--rx', `${tilt.curX.toFixed(2)}deg`);
-    stage.style.setProperty('--ry', `${tilt.curY.toFixed(2)}deg`);
-    stage.style.setProperty('--sx', `${(-tilt.curY * 1.4).toFixed(1)}px`);
-    stage.style.setProperty('--sy', `${(14 + tilt.curX * 1.2).toFixed(1)}px`);
-
-    const spec = $('wafer-specular');
-    if (spec) {
-      spec.style.setProperty('--lx', `${tilt.curLx.toFixed(1)}%`);
-      spec.style.setProperty('--ly', `${tilt.curLy.toFixed(1)}%`);
-    }
-
-    drawWaferFx();
-  }
-  requestAnimationFrame(tick3D);
-}
-
-/* Site & wafer setup */
 function setText() {
   document.title = `${SITE.name} | ${SITE.role}`;
   $('brand-name').textContent = SITE.brand;
@@ -287,26 +194,12 @@ function setText() {
   $('linkedin-row').href = SITE.linkedin;
 }
 
-function getGridBounds() {
-  const dies = keys.flatMap((k) => WAFERS[k].dies);
-  const maxOffset = dies.reduce(
-    (acc, d) => Math.max(acc, Math.abs(d.row - CENTER), Math.abs(d.col - CENTER)),
-    5
-  );
-  return { min: CENTER - maxOffset, max: CENTER + maxOffset, size: maxOffset * 2 + 1 };
-}
-
 function buildWafer() {
-  const { min, max, size } = getGridBounds();
-  const grid = $('grid');
-  grid.style.setProperty('--cols', size);
   let html = '';
-  for (let r = min; r <= max; r++) {
-    for (let c = min; c <= max; c++) {
-      html += `<div class="cell" id="cell-${r}-${c}" data-pos="${r},${c}"></div>`;
-    }
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) html += `<div class="cell" id="cell-${r}-${c}" data-pos="${r},${c}"></div>`;
   }
-  grid.innerHTML = html;
+  $('grid').innerHTML = html;
   $('layers').innerHTML = keys
     .map((k) => `<div class="sheen sheen-${k}" data-wafer="${k}"></div>`)
     .join('');
@@ -314,12 +207,30 @@ function buildWafer() {
 
 function buildDock() {
   $('tabs').innerHTML = '<span class="thumb" id="tab-pill"></span>' + keys
-    .map((k) => `
-      <button class="tab" type="button" data-wafer="${k}" aria-pressed="false">
-        <span class="mini mini-${k}"><span class="mini-sheen"></span><span class="mini-cells">${'<i></i>'.repeat(9)}</span></span>
-        <span class="tab-label">${WAFERS[k].label}</span>
+    .map((k, i) => `
+      <button class="tab" data-wafer="${k}" aria-pressed="false">
+        <span class="mini mini-${k}"><span class="sheen sheen-${k}"></span><span class="mini-cells">${'<i></i>'.repeat(9)}</span></span>
+        <span class="slot-no">0${i + 1}</span>
+        <span class="tab-label" data-t="${WAFERS[k].label}">${WAFERS[k].label}</span>
       </button>`)
     .join('');
+}
+
+function applyTabs(key) {
+  document.querySelectorAll('.tab').forEach((el) => {
+    el.classList.toggle('on', el.dataset.wafer === key);
+    el.setAttribute('aria-pressed', el.dataset.wafer === key);
+  });
+  $('controls').dataset.wafer = key;
+  movePill();
+}
+
+function moveScopePill() {
+  const btn = document.querySelector('.scope-btn.on');
+  const pill = $('scope-pill');
+  if (!btn || !pill) return;
+  pill.style.setProperty('--x', `${btn.offsetLeft}px`);
+  pill.style.setProperty('--w', `${btn.offsetWidth}px`);
 }
 
 function movePill() {
@@ -330,207 +241,117 @@ function movePill() {
   pill.style.setProperty('--w', `${tab.offsetWidth}px`);
 }
 
-function applyTabs(key) {
-  document.querySelectorAll('.tab').forEach((el) => {
-    const active = el.dataset.wafer === key;
-    el.classList.toggle('on', active);
-    el.setAttribute('aria-pressed', active);
-  });
-  $('controls').dataset.wafer = key;
-  movePill();
-}
-
 function applyTheme(key) {
-  document.querySelectorAll('#layers [data-wafer]').forEach((el) => {
-    el.classList.toggle('on', el.dataset.wafer === key);
-  });
+  document.querySelectorAll('#layers [data-wafer]').forEach((el) => el.classList.toggle('on', el.dataset.wafer === key));
   $('stage').dataset.aura = key;
 }
 
-function defaultReadout() {
-  const noun = WAFERS[current].label.toLowerCase();
-  const count = WAFERS[current].dies.length;
-  return zoomed
-    ? `${count} ${noun} · Click any die to inspect`
-    : `${count} ${noun} · Click a die to inspect, or switch to 5×`;
-}
-
-function updateHint(text) {
-  $('scope-hint').textContent = text || defaultReadout();
-}
-
-function showTooltip(btn, die) {
-  if (zoomed || currentView !== 'wafer') return;
-  const tip = $('die-tooltip');
-  const stageRect = $('stage').getBoundingClientRect();
-  const btnRect = btn.getBoundingClientRect();
-  const sub = current === 'skills'
-    ? (die.tags || []).slice(0, 2).join(', ')
-    : (die.role || die.subtitle || '');
-  tip.innerHTML = `${esc(die.heading || die.title)}${sub ? `<span>${esc(sub)}</span>` : ''}`;
-  tip.style.left = `${btnRect.left - stageRect.left + btnRect.width / 2}px`;
-  tip.style.top = `${btnRect.top - stageRect.top}px`;
-  tip.classList.add('show');
-}
-
-function hideTooltip() {
-  $('die-tooltip').classList.remove('show');
-}
-
-function fillDies(key) {
-  hideTooltip();
-  document.querySelectorAll('.cell').forEach((cell) => {
-    cell.innerHTML = '';
-    cell.classList.remove('has-die');
-  });
-
+function fillDies(key, animate) {
+  document.querySelectorAll('.cell').forEach((cell) => (cell.innerHTML = ''));
   WAFERS[key].dies.forEach((die, i) => {
     const cell = $(`cell-${die.row}-${die.col}`);
-    if (!cell) return;
-    cell.classList.add('has-die');
-    const marks = dieMarks(die, key, i);
+    if (!cell) {
+      console.warn(`${die.code}: row ${die.row}, col ${die.col} is not on the grid`);
+      return;
+    }
+    const marks = dieMarks(die, key);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'die' + (key === 'skills' ? ' is-skill' : '');
-    btn.title = die.heading || die.title;
-    btn.setAttribute('aria-label', `Inspect ${die.heading || die.title}`);
-
-    const titleStr = String(die.title || '');
-    const longestWord = Math.max(...titleStr.split(/\s+/).map((w) => w.length));
-    const titleCls = longestWord > 11 || titleStr.length > 15 ? 'die-title is-long' : 'die-title';
-    const subText = key === 'skills'
-      ? (die.tags || []).slice(0, 2).join(' · ')
-      : (die.subtitle || die.period || '');
-    const subHtml = subText ? `<span class="die-sub">${esc(subText)}</span>` : '';
-
+    btn.className = 'die' + (marks.kind ? ` has-${marks.kind}` : '') + (animate ? ' entering' : '');
+    btn.style.animationDelay = `${i * 30}ms`;
+    btn.title = die.title;
+    btn.setAttribute('aria-label', `Inspect ${die.title}`);
     btn.innerHTML = `
       <span class="die-inner"><span class="die-body">
-        <span class="die-mark">${marks.html}</span>
-        <span class="die-text">
-          <span class="${titleCls}">${esc(die.title)}</span>
-          ${subHtml}
-        </span>
+        <span class="die-top"><span class="die-code">${die.code}</span>${marks.html}</span>
+        <span class="die-text"><span class="die-title">${die.title}</span><span class="die-sub">${die.subtitle || ''}</span></span>
       </span></span>`;
-
-    const hoverLabel = [die.heading || die.title, die.role || die.subtitle, die.period].filter(Boolean).join(' · ');
-    btn.addEventListener('mouseenter', () => {
-      updateHint(hoverLabel);
-      showTooltip(btn, die);
-    });
-    btn.addEventListener('focus', () => {
-      updateHint(hoverLabel);
-      showTooltip(btn, die);
-    });
-    btn.addEventListener('mouseleave', () => {
-      updateHint();
-      hideTooltip();
-    });
-    btn.addEventListener('blur', () => {
-      updateHint();
-      hideTooltip();
-    });
-    btn.addEventListener('click', () => openProject(die, i));
+    btn.addEventListener('click', () => (zoomed ? openProject(die) : setZoom(true)));
     cell.appendChild(btn);
   });
+  fitText();
 }
 
-function fillIndex(key) {
-  const container = $('index-view');
-  const dies = WAFERS[key].dies;
-  container.innerHTML = dies.map((die, i) => {
-    const marks = dieMarks(die, key, i);
-    const title = die.heading || die.title;
-    const sub = key === 'skills'
-      ? (die.tags || []).join(' · ')
-      : [die.role || die.subtitle, die.tags && die.tags.length ? die.tags.slice(0, 3).join(' · ') : ''].filter(Boolean).join(' — ');
-    const right = key === 'skills' ? `(${die.row},${die.col})` : (die.period || '');
-    return `
-      <button class="index-row" type="button" data-index="${i}">
-        <span class="index-thumb">${marks.thumb}</span>
-        <span class="index-main">
-          <div class="index-title">${esc(title)}</div>
-          ${sub ? `<div class="index-sub">${esc(sub)}</div>` : ''}
-        </span>
-        <span class="index-period">${esc(right)}</span>
-      </button>`;
-  }).join('');
+function updateHint() {
+  const noun = WAFERS[current].label.toLowerCase();
+  const text = zoomed ? `Click any chip to inspect my ${noun}.` : `Zoom in to inspect my ${noun}!`;
+  const hint = $('scope-hint');
+  if (hint.textContent === text) return;
+  hint.textContent = text;
+  hint.classList.remove('swap');
+  void hint.offsetWidth;
+  hint.classList.add('swap');
+}
 
-  container.querySelectorAll('.index-row').forEach((row) => {
-    row.addEventListener('click', () => {
-      const idx = Number(row.dataset.index);
-      openProject(dies[idx], idx);
+function isClipped(el, maxLines) {
+  if (el.scrollWidth > el.clientWidth + 1) return true;
+  const line = parseFloat(getComputedStyle(el).lineHeight);
+  return el.scrollHeight > line * (maxLines + 0.5);
+}
+
+function fitText() {
+  document.querySelectorAll('.die').forEach((die) => {
+    FIT_PARTS.forEach((sel) => {
+      const el = die.querySelector(sel);
+      if (!el) return;
+      el.style.removeProperty('--fit');
+      const maxLines = sel === '.die-title' ? (die.classList.contains('has-logo') || die.classList.contains('has-icons') || die.classList.contains('has-photo') ? 1 : 2) : 99;
+      let fit = 1;
+      while (fit > 0.45 && isClipped(el, maxLines)) {
+        fit -= 0.04;
+        el.style.setProperty('--fit', fit.toFixed(2));
+      }
     });
   });
-}
-
-function setView(view) {
-  currentView = view;
-  const isWafer = view === 'wafer';
-  $('controls').dataset.view = view;
-  $('stage').hidden = !isWafer;
-  $('index-view').hidden = isWafer;
-  document.querySelectorAll('.view-btn').forEach((btn) => {
-    const active = btn.dataset.view === view;
-    btn.classList.toggle('on', active);
-    btn.setAttribute('aria-pressed', active);
-  });
-  updateHint();
 }
 
 function setZoom(on) {
-  if (currentView !== 'wafer') setView('wafer');
   zoomed = on;
-  hideTooltip();
+  if (on) zoomUsed = true;
   $('stage').classList.toggle('zoomed', on);
+  $('scope').classList.toggle('nudge', !zoomUsed);
+  updateHint();
   document.querySelectorAll('.scope-btn').forEach((btn) => {
     const active = (btn.dataset.zoom === '1') === on;
     btn.classList.toggle('on', active);
     btn.setAttribute('aria-pressed', active);
   });
-  updateHint();
+  moveScopePill();
 }
 
 async function switchWafer(key, step) {
   if (key === current || switching) return;
   switching = true;
-  hideTooltip();
   const dir = step || (keys.indexOf(key) > keys.indexOf(current) ? 1 : -1);
-  const quick = reduceMotion() || currentView !== 'wafer';
+  const quick = reduceMotion();
   applyTabs(key);
-
-  if (zoomed && currentView === 'wafer') {
+  if (zoomed) {
     setZoom(false);
-    await wait(quick ? 0 : 620);
+    await wait(quick ? 0 : 720);
   }
-
   const flipper = $('flipper');
   const halo = document.querySelector('.halo');
   const stage = $('stage');
   const AXIS = 'rotate3d(1, -1, 0,';
   stage.classList.add('flipping');
-
   if (!quick) {
-    halo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+    halo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
     await flipper.animate(
       [{ transform: `${AXIS} 0deg)` }, { transform: `${AXIS} ${90 * dir}deg)` }],
-      { duration: 220, easing: 'cubic-bezier(.5, 0, .9, .6)', fill: 'forwards' }
+      { duration: 250, easing: 'cubic-bezier(.5, 0, .9, .6)', fill: 'forwards' }
     ).finished;
   }
-
   current = key;
-  applyTheme(key);
-  fillDies(key);
-  fillIndex(key);
   updateHint();
-
+  applyTheme(key);
+  fillDies(key, false);
   if (!quick) {
-    halo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    halo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340 });
     await flipper.animate(
       [{ transform: `${AXIS} ${-90 * dir}deg)` }, { transform: `${AXIS} 0deg)` }],
-      { duration: 300, easing: 'cubic-bezier(.1, .5, .25, 1)' }
+      { duration: 340, easing: 'cubic-bezier(.1, .5, .25, 1)' }
     ).finished;
   }
-
   flipper.getAnimations().forEach((a) => a.cancel());
   halo.getAnimations().forEach((a) => a.cancel());
   stage.classList.remove('flipping');
@@ -540,6 +361,20 @@ async function switchWafer(key, step) {
 function cycle(step) {
   switchWafer(keys[(keys.indexOf(current) + step + keys.length) % keys.length], step);
 }
+
+function placeholderDie(seed) {
+  let s = seed * 97 + 13;
+  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let svg = '<svg viewBox="0 0 720 405" preserveAspectRatio="xMidYMid slice"><rect width="720" height="405" fill="#d3d6da"/><rect x="14" y="26" width="692" height="354" rx="46" fill="#e4e6e9" stroke="#2c2f33" stroke-width="3"/>';
+  for (let i = 0; i < 10; i++) svg += `<rect x="${70 + i * 62}" y="36" width="20" height="26" rx="2" fill="#d9a85c"/><rect x="${70 + i * 62}" y="344" width="20" height="26" rx="2" fill="#d9a85c"/>`;
+  for (let i = 0; i < 7; i++) svg += `<rect x="26" y="${80 + i * 38}" width="26" height="20" rx="2" fill="#d9a85c"/><rect x="668" y="${80 + i * 38}" width="26" height="20" rx="2" fill="#d9a85c"/>`;
+  for (let b = 0; b < 2; b++) for (let r = 0; r < 9; r++) for (let c = 0; c < 26; c++) svg += `<rect x="${96 + c * 19}" y="${90 + b * 130 + r * 12}" width="14" height="8" fill="${rand() > .25 ? '#7a7d82' : '#9a9da2'}"/>`;
+  for (let i = 0; i < 24; i++) svg += `<path d="M${90 + rand() * 500} ${80 + rand() * 240}h${30 + rand() * 80}v${10 + rand() * 30}" fill="none" stroke="#3a3d42" stroke-width="1.5"/>`;
+  for (let i = 0; i < 60; i++) svg += `<rect x="${560 + rand() * 100}" y="${100 + rand() * 200}" width="${4 + rand() * 10}" height="${4 + rand() * 8}" fill="#5a5d62"/>`;
+  return svg + '</svg>';
+}
+
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function richText(text) {
   const out = [];
@@ -558,49 +393,43 @@ function richText(text) {
   return out.map((x) => (Array.isArray(x) ? x.join('') + '</ul>' : x)).join('');
 }
 
-function populateProject(die, index) {
-  activeDieIndex = index;
-  const isSkill = current === 'skills';
+function openProject(die) {
   $('p-title').textContent = die.heading || die.title;
-  const metaParts = isSkill
-    ? [`Die (${die.row}, ${die.col})`]
-    : [die.role || die.subtitle, die.period, `Die (${die.row}, ${die.col})`].filter(Boolean);
-  $('p-meta').textContent = metaParts.join(' · ');
-
+  const isSkill = current === 'skills';
+  $('p-meta').textContent = [die.role || die.subtitle, isSkill ? '' : die.period].filter(Boolean).join(' // ');
+  const sections = current === 'projects';
   const parts = [die.what, die.how, die.why].filter(Boolean);
-  const text = die.description || parts.join('\n');
-  $('p-desc').hidden = !text;
+  const joiner = parts.some((t) => t.includes('\n')) ? '\n' : ' ';
+  const text = die.description || parts.join(joiner);
+  $('p-desc').hidden = sections || !text;
+  $('p-fields').hidden = !sections || !parts.length;
   $('p-desc').innerHTML = richText(text);
-
-  const tags = die.tags || [];
-  $('p-tags-title').textContent = isSkill ? 'Capabilities & tools' : 'Tools & methods';
-  $('p-tags-wrap').hidden = !tags.length;
-  $('p-tags').innerHTML = tags.map((t) => `<span>${esc(t)}</span>`).join('');
-
+  ['what', 'how', 'why'].forEach((k) => {
+    $(`p-${k}`).innerHTML = richText(die[k]);
+    $(`p-${k}`).parentElement.hidden = !die[k];
+  });
+  $('p-tags-title').textContent = isSkill ? 'Skills' : 'Skills used';
+  $('p-tags-wrap').hidden = !(die.tags || []).length;
+  $('p-tags').innerHTML = (die.tags || []).map((t) => `<span>${t}</span>`).join('');
   const photo = $('p-photo');
   photo.hidden = !die.image;
-  photo.innerHTML = '';
+  photo.classList.toggle('generated', !die.image);
+  $('project').querySelector('.card-body').scrollTop = 0;
   if (die.image) {
+    photo.innerHTML = '';
     const img = new Image();
-    img.alt = die.heading || die.title;
+    img.alt = die.title;
     img.decoding = 'async';
     img.src = die.image;
-    img.onerror = () => { photo.hidden = true; };
+    img.onerror = () => {
+      photo.classList.add('generated');
+      photo.innerHTML = placeholderDie(die.row * 9 + die.col);
+    };
     photo.appendChild(img);
+  } else {
+    photo.innerHTML = '';
   }
-  $('project').querySelector('.card-body').scrollTop = 0;
-}
-
-function openProject(die, index) {
-  populateProject(die, index);
   openOverlay('project');
-}
-
-function stepProject(delta) {
-  const dies = WAFERS[current].dies;
-  if (!dies.length) return;
-  const nextIdx = (activeDieIndex + delta + dies.length) % dies.length;
-  populateProject(dies[nextIdx], nextIdx);
 }
 
 function openOverlay(id) {
@@ -608,8 +437,7 @@ function openOverlay(id) {
   const el = $(id);
   el.classList.add('open');
   document.documentElement.classList.add('lock');
-  const target = el.querySelector('.close-btn');
-  if (target) target.focus({ preventScroll: true });
+  el.querySelector('.close, .btn').focus({ preventScroll: true });
 }
 
 function closeOverlays() {
@@ -634,46 +462,17 @@ function bind() {
     const tab = e.target.closest('.tab');
     if (tab) switchWafer(tab.dataset.wafer);
   });
-  document.querySelectorAll('.scope-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setZoom(btn.dataset.zoom === '1'));
-  });
-  document.querySelectorAll('.view-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setView(btn.dataset.view));
-  });
-  $('p-prev').addEventListener('click', () => stepProject(-1));
-  $('p-next').addEventListener('click', () => stepProject(1));
-  document.querySelectorAll('[data-open]').forEach((el) => {
-    el.addEventListener('click', () => openOverlay(el.dataset.open));
-  });
-  document.querySelectorAll('[data-close]').forEach((el) => {
-    el.addEventListener('click', closeOverlays);
-  });
-  document.querySelectorAll('.overlay').forEach((el) => {
-    el.addEventListener('click', (e) => e.target === el && closeOverlays());
-  });
+  $('to-wafer').addEventListener('click', () => $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  document.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', () => openOverlay(el.dataset.open)));
+  document.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeOverlays));
+  document.querySelectorAll('.overlay').forEach((el) => el.addEventListener('click', (e) => e.target === el && closeOverlays()));
+  document.querySelectorAll('.scope-btn').forEach((btn) => btn.addEventListener('click', () => setZoom(btn.dataset.zoom === '1')));
   $('email-row').addEventListener('click', copyEmail);
-
-  const stage = $('stage');
-  stage.addEventListener('pointermove', (e) => {
-    if (zoomed || e.pointerType === 'touch') return;
-    const rect = stage.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    tilt.hover = true;
-    tilt.targetX = -ny * 5.5;
-    tilt.targetY = nx * 5.5;
-    tilt.lx = 42 + nx * 12;
-    tilt.ly = 34 + ny * 12;
-  });
-  stage.addEventListener('pointerleave', () => {
-    tilt.hover = false;
-  });
-
   document.addEventListener('keydown', (e) => {
-    const open = document.querySelector('.overlay.open');
-    if (e.key === 'Tab' && open) {
-      const items = [...open.querySelectorAll('button, a[href]')].filter((el) => el.offsetParent !== null);
-      if (items.length) {
+    if (e.key === 'Tab') {
+      const open = document.querySelector('.overlay.open');
+      if (open) {
+        const items = [...open.querySelectorAll('button, a[href]')].filter((el) => el.offsetParent !== null);
         const first = items[0];
         const last = items[items.length - 1];
         if (e.shiftKey && document.activeElement === first) {
@@ -686,11 +485,7 @@ function bind() {
       }
     }
     if (e.key === 'Escape') closeOverlays();
-    if (open) {
-      if (open.id === 'project' && e.key === 'ArrowLeft') stepProject(-1);
-      if (open.id === 'project' && e.key === 'ArrowRight') stepProject(1);
-      return;
-    }
+    if (document.querySelector('.overlay.open')) return;
     if (e.key === 'ArrowLeft') cycle(-1);
     if (e.key === 'ArrowRight') cycle(1);
   });
@@ -701,20 +496,22 @@ buildWafer();
 buildDock();
 applyTabs(current);
 applyTheme(current);
-fillDies(current);
-fillIndex(current);
-setView('wafer');
+fillDies(current, false);
 updateHint();
-initWaferFx();
 bind();
-
 document.fonts.ready.then(() => {
+  fitText();
   movePill();
+  moveScopePill();
 });
-requestAnimationFrame(() => {
-  document.querySelectorAll('.thumb').forEach((t) => t.classList.add('ready'));
-  requestAnimationFrame(tick3D);
+moveScopePill();
+requestAnimationFrame(() => document.querySelectorAll('.thumb').forEach((t) => t.classList.add('ready')));
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  movePill();
+  moveScopePill();
+  resizeTimer = setTimeout(fitText, 150);
 });
-window.addEventListener('resize', movePill);
 if (new URLSearchParams(location.search).has('grid')) $('grid').classList.add('grid-debug');
 runFab();
