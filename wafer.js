@@ -11,9 +11,9 @@ const lenses = [...document.querySelectorAll('.scope-btn')];
 
 /* tint lives in the wafer texture itself, so printed content keeps its true colours */
 const THEME = {
-  projects:   { lane: '#d8e9fb', die: '#a9caee', edge: '#86aedc' },
-  experience: { lane: '#d6f1e1', die: '#a6dabc', edge: '#82bf9b' },
-  skills:     { lane: '#e2d9f8', die: '#bca9ee', edge: '#9c88d8' }
+  projects:   { rim: '#bcd5f1', lane: '#d8e9fb', die: '#a9caee', edge: '#86aedc' },
+  experience: { rim: '#7fbf9d', lane: '#a3d2b6', die: '#45a070', edge: '#2d7f56' },
+  skills:     { rim: '#a592e3', lane: '#c2b3ee', die: '#876ad4', edge: '#6c50bb' }
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c3d'), antialias: true, alpha: true });
@@ -21,7 +21,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-camera.position.set(0, 0, 4.7);
+camera.position.set(0, 0, 4.2);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
 
 /* unit circle with a V notch at the bottom */
@@ -98,16 +98,20 @@ function drawKey(k) {
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.setTransform(K, 0, 0, K, 0, 0);
-  g.fillStyle = th.lane;
+  g.fillStyle = th.rim;
   g.fillRect(0, 0, 2048, 2048);
   const R = 1024 * 0.955, pos = (r, q) => [1024 + (q - 8) * PX - DW / 2, 1024 + (r - 8) * PY - DH / 2];
   g.save();
   g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = th.lane; g.fillRect(0, 0, 2048, 2048);
   g.fillStyle = th.die;
   for (let r = 0; r < 17; r++) for (let q = 0; q < 17; q++) if (!live.has(r + ',' + q)) { const [x, y] = pos(r, q); g.fillRect(x, y, DW, DH); }
   const sh = g.createLinearGradient(300, 200, 1750, 1850);
   sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(10,20,60,.14)');
   g.fillStyle = sh; g.fillRect(0, 0, 2048, 2048);
+  const vg = g.createRadialGradient(1024, 1024, R * 0.55, 1024, 1024, R);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,10,40,.14)');
+  g.fillStyle = vg; g.fillRect(0, 0, 2048, 2048);
   live.forEach((die, id) => {
     const [r, q] = id.split(',').map(Number), [x, y] = pos(r, q);
     g.save(); g.beginPath(); g.rect(x, y, DW, DH); g.clip();
@@ -156,7 +160,7 @@ function redrawAll() { keys.forEach(drawKey); }
 /* Wafer shimmer: a faint thin-film colour drift plus one soft highlight band that sweeps as the wafer tilts.
    A small mask keeps it mostly on bare silicon and light on the printed dies. */
 const uni = { uMask: { value: null }, uShift: { value: 0 }, uBand: { value: -0.28 } };
-const face = new THREE.MeshStandardMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.5, envMapIntensity: 0.72 });
+const face = new THREE.MeshPhysicalMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.42, clearcoat: 0.1, clearcoatRoughness: 0.35, envMapIntensity: 0.72 });
 face.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, uni);
   sh.fragmentShader = sh.fragmentShader
@@ -169,17 +173,17 @@ float ndv = abs(dot(normalize(vViewPosition), normal));
 float t = (1.0 - ndv) * 8.0 + vMapUv.x * 0.9 - vMapUv.y * 0.6 + uShift;
 outgoingLight = mix(outgoingLight, outgoingLight * (0.7 + 0.6 * film(t)), 0.22 * m);
 float d = dot(vMapUv - 0.5, normalize(vec2(0.8, 0.6)));
-outgoingLight += vec3(0.12 * m * exp(-pow((d - uBand) / 0.16, 2.0)));
+outgoingLight += vec3(0.09 * m * exp(-pow((d - uBand) / 0.16, 2.0)));
 #include <opaque_fragment>`);
 };
-const side = new THREE.MeshStandardMaterial({ color: THEME[keys[0]].edge, metalness: 0.35, roughness: 0.35 });
+const side = new THREE.MeshStandardMaterial({ color: THEME[keys[0]].edge, metalness: 0.7, roughness: 0.28, envMapIntensity: 0.9 });
 const holder = new THREE.Group();
 holder.add(new THREE.Mesh(geo, [face, side]));
 scene.add(holder);
 
 /* transparent hit areas, one per die, pinned to the wafer face */
-const Z0 = 4.7;
-let Z1 = Z0 / 4, zoomed = false, zNow = Z0, zk = 1, key = keys[0], flip = null, pending = false;
+const Z0 = 4.2;
+let Z1 = 1.3, zoomed = false, zNow = Z0, zk = 1, key = keys[0], flip = null, pending = false;
 function buildHits(k) {
   layer.innerHTML = '';
   WAFERS[k].dies.forEach((die) => {
@@ -217,7 +221,7 @@ function go(k) {
 function setZoom(on) {
   if (on === zoomed) return;
   zoomed = on;
-  Z1 = Z0 / (stage.clientWidth < 500 ? 4.8 : 4);
+  Z1 = (stage.clientWidth < 500 ? 0.5 : 0.66) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   stage.classList.toggle('zoomed', on);
   lenses.forEach((b) => {
     const a = (b.dataset.zoom === '1') === on;

@@ -443,3 +443,15 @@ html,body{font-family:'Instrument Sans',system-ui,sans-serif}
 /* ---- v20: detail card grows out of the clicked die ---- */
 #project{transition:opacity .3s}
 #project .card{transform-origin:0 0;transition:none;will-change:transform}
+
+/* ---- v21 ---- */
+.wtabs button{font-weight:700;opacity:.8}
+.wtabs button[aria-pressed="true"]{opacity:1;border-color:currentColor}
+.wtabs button:hover{opacity:1}
+.wtabs button[data-k="projects"]{--tc:#2c6fbd}
+.wtabs button[data-k="experience"]{--tc:#1d7a4b}
+.wtabs button[data-k="skills"]{--tc:#6a49c4}
+.wtabs button[data-k]{color:var(--tc)!important}
+.scopebar{align-items:flex-end}
+.scopebar .wtabs{height:50px;align-items:center}
+.scopebar .scope-btn{min-height:50px}
