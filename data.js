@@ -1,11 +1,11 @@
 /*
-  row, col      chip position on the wafer grid, 0 to 16 (centre is 8,8). Add ?grid to the URL to see coordinates.
+  row, col      die position on the wafer grid, 0 to 16 (centre is 8,8).
   image         photo path, e.g. "images/cadence-layout.jpg". Empty shows a placeholder.
-  logo          company logo path, e.g. "images/logos/tsmc.svg". Empty shows nothing. Visible on the chip at every zoom level.
-  description   paragraph for Experience and Skills chips. Defaults to what + how + why.
+  logo          company logo path, e.g. "images/logos/tsmc.svg". Drawn on the die at every zoom level.
+  description   paragraph for Experience and Skills dies. Defaults to what + how + why.
   heading       popup title when it should differ from the short chip title.
   role          popup line under the title. Defaults to subtitle.
-  icon          (Skills chips only, optional) force an icon, e.g. icon: "Materials". Defaults to matching the title.
+  icon          (Skills dies only, optional) force an icon, e.g. icon: "Materials". Defaults to matching the title.
   Bullets       in any text field, start a line with "- ". Use `backticks` for multi-line text, or \n inside "quotes".
 */
 
@@ -27,7 +27,6 @@ const WAFERS = {
       {
         row: 7,
         col: 7,
-        code: "Apr 2026 - Present",
         title: "Cadence",
         subtitle: "IoT Device",
         period: "Apr 2026 - Present",
@@ -43,7 +42,6 @@ const WAFERS = {
       {
         row: 7,
         col: 8,
-        code: "Aug 2026 - Sep 2026",
         title: "Badminton Splicer",
         subtitle: "Computer Vision",
         period: "Aug 2026 - Sep 2026",
@@ -56,7 +54,6 @@ const WAFERS = {
       {
         row: 7,
         col: 9,
-        code: "Sep 2025",
         title: "Action-2-Action",
         subtitle: "1st Place Hackathon",
         period: "Sep 2025",
@@ -70,7 +67,6 @@ Hands-free gesture, voice, and eye tracking control system for healthcare, produ
       {
         row: 8,
         col: 7,
-        code: "Sep 2025",
         title: "Carter AI",
         subtitle: "1st Place Hackathon",
         period: "Sep 2025",
@@ -84,7 +80,6 @@ Voice-activated study assistant that acts as your personal TA while you watch le
       {
         row: 8,
         col: 8,
-        code: "Mar 2025",
         title: "SnapStyle",
         subtitle: "1st Place Case Comp",
         period: "Mar 2025",
@@ -98,7 +93,6 @@ Pitched SnapStyle, an e-commerce marketplace for Snapchat letting users virtuall
       {
         row: 8,
         col: 9,
-        code: "Mar 2025",
         title: "Sponge Spot",
         subtitle: "2nd Place Hackathon",
         period: "Mar 2025",
@@ -112,7 +106,6 @@ Web app mapping optimal sponge park locations for the City of Toronto to address
       {
         row: 9,
         col: 8,
-        code: "Nov 2024",
         title: "TENG",
         subtitle: "2nd Place Competition",
         period: "Nov 2024",
@@ -131,7 +124,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 7,
         col: 8,
-        code: "Sep 2026 - Present",
         title: "C2MI",
         subtitle: "Internship",
         role: "MEMS Process Engineering Intern",
@@ -149,7 +141,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 8,
         col: 7,
-        code: "Jan 2026 - Apr 2026",
         title: "Voestalpine",
         heading: "Voestalpine Additive Manufacturing Center",
         subtitle: "Co-op",
@@ -170,7 +161,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 8,
         col: 8,
-        code: "Jun 2025 - Jul 2025",
         title: "MD Pharma",
         heading: "MD Pharma Consulting Group",
         subtitle: "Co-op",
@@ -187,7 +177,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 8,
         col: 9,
-        code: "Sep 2024 - Dec 2025",
         title: "Formula Nano",
         heading: "Formula Nano Design Team",
         subtitle: "Design Team",
@@ -211,7 +200,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 7,
         col: 7,
-        code: "",
         title: "Languages",
         subtitle: "",
         period: "",
@@ -223,7 +211,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 7,
         col: 8,
-        code: "",
         title: "Software & Tools",
         subtitle: "",
         what: "",
@@ -234,7 +221,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 7,
         col: 9,
-        code: "",
         title: "Circuits",
         subtitle: "",
         period: "",
@@ -246,7 +232,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 8,
         col: 7,
-        code: "",
         title: "Semiconductor",
         subtitle: "",
         period: "",
@@ -258,7 +243,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 8,
         col: 8,
-        code: "",
         title: "Microfabrication",
         subtitle: "",
         period: "",
@@ -270,7 +254,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 8,
         col: 9,
-        code: "",
         title: "Characterization",
         subtitle: "",
         period: "",
@@ -282,7 +265,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 9,
         col: 7,
-        code: "",
         title: "Materials",
         subtitle: "",
         period: "",
@@ -294,7 +276,6 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
       {
         row: 9,
         col: 8,
-        code: "",
         title: "Machining",
         subtitle: "",
         period: "",

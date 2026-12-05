@@ -9,7 +9,7 @@ const layer = document.getElementById('chips');
 const tabs = [...document.querySelectorAll('#tabs button[data-k]')];
 const lenses = [...document.querySelectorAll('.scope-btn')];
 
-/* tint lives in the wafer texture itself, so printed content keeps its true colours */
+/* per-wafer colours, baked into each texture */
 const THEME = {
   projects:   { rim: '#bcd5f1', lane: '#d8e9fb', die: '#a9caee', edge: '#86aedc' },
   experience: { rim: '#7fbf9d', lane: '#a3d2b6', die: '#45a070', edge: '#2d7f56' },
@@ -24,7 +24,7 @@ const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
 camera.position.set(0, 0, 4.2);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
 
-/* unit circle with a V notch at the bottom */
+/* wafer outline: unit circle with a V notch at the bottom */
 const pts = [];
 for (let i = 0; i < 360; i++) {
   const a = (i / 360) * Math.PI * 2;
@@ -37,8 +37,7 @@ const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), {
 });
 geo.translate(0, 0, -0.014);
 
-/* One 3072 canvas per wafer, drawn once up front and uploaded to the GPU before first paint,
-   so switching wafers is a texture swap with no redraw or upload hitch. */
+/* one canvas texture per wafer, drawn and uploaded up front so a tab switch is just a texture swap */
 const S = innerWidth >= 900 ? 4096 : 3072, K = S / 2048;
 const U = 1024, DW = 121, DH = 107, PX = 127, PY = 113;
 const store = {};
@@ -71,7 +70,7 @@ function loadImg(src) {
   return im.complete && !im.bad && im.naturalWidth ? im : null;
 }
 function iconSrc(die) {
-  const inner = (categoryHtml(die).match(/<svg viewBox="0 0 24 24">(.*)<\/svg>/) || [])[1] || '';
+  const inner = categoryPath(die);
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1">${inner}</svg>`);
 }
 function cover(im, x, y, w, h) {
@@ -157,8 +156,8 @@ function makeMask(k) {
 keys.forEach(makeMask);
 function redrawAll() { keys.forEach(drawKey); }
 
-/* Wafer shimmer: a faint thin-film colour drift plus one soft highlight band that sweeps as the wafer tilts.
-   A small mask keeps it mostly on bare silicon and light on the printed dies. */
+/* shimmer: faint thin-film colour drift and a highlight band that follows tilt.
+   The mask keeps it mostly on bare silicon and off the printed dies. */
 const uni = { uMask: { value: null }, uShift: { value: 0 }, uBand: { value: -0.28 } };
 const face = new THREE.MeshPhysicalMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.42, clearcoat: 0.1, clearcoatRoughness: 0.35, envMapIntensity: 0.72 });
 face.onBeforeCompile = (sh) => {
@@ -181,7 +180,7 @@ const holder = new THREE.Group();
 holder.add(new THREE.Mesh(geo, [face, side]));
 scene.add(holder);
 
-/* transparent hit areas, one per die, pinned to the wafer face */
+/* invisible buttons over each die */
 const Z0 = 4.2;
 let Z1 = 1.3, zoomed = false, zNow = Z0, zk = 1, key = keys[0], flip = null, pending = false;
 function buildHits(k) {
@@ -267,6 +266,9 @@ function place() {
 }
 
 const DUR = 1000;
+const ENV_BASE = 0.72;     /* env reflection strength at rest */
+const ENV_ZOOM_LIFT = 0.1; /* extra strength at 5x */
+const ENV_TILT_DIM = 0.8;  /* strength removed per radian of upward tilt, raise if it still blows out */
 let last = 0;
 function frame(t) {
   const dt = Math.min((t - (last || t)) / 1000, 0.05);
@@ -289,7 +291,8 @@ function frame(t) {
   zNow += ((zoomed ? Z1 : Z0) - zNow) * ease(7);
   camera.position.z = zNow;
   holder.rotation.y = (cur.x * 0.3 + (reduce ? 0 : Math.sin(t / 2600) * 0.05)) * zk + spin;
-  holder.rotation.x = (-0.12 + cur.y * 0.2) * zk;
+  holder.rotation.x = (-0.06 + cur.y * 0.14) * zk;
+  face.envMapIntensity = ENV_BASE + (1 - zk) * ENV_ZOOM_LIFT - Math.max(0, -holder.rotation.x) * ENV_TILT_DIM;
   uni.uShift.value = holder.rotation.y * 1.8 + holder.rotation.x * 1.4;
   uni.uBand.value = -0.28 + holder.rotation.y * 1.4 - holder.rotation.x * 0.6;
   renderer.render(scene, camera);

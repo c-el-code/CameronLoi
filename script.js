@@ -1,19 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const keys = Object.keys(WAFERS);
-const SIZE = 17;
-const FADE_MS = 190;
-
 let current = keys[0];
-let switching = false;
 let lastFocus = null;
-let zoomed = false;
-let zoomUsed = false;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FIT_PARTS = ['.die-title', '.die-code', '.die-sub'];
 
-/* Outline icons for the Skills chips. The key is matched against the chip's title
-   (or an optional `icon: "Materials"` field in data.js). */
+
 const CATEGORY_ICONS = {
   'Languages': '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>',
   'Software & Tools': '<path d="M4 20V4l16 16z"/><path d="M4 12h4M4 16h6"/>',
@@ -25,30 +15,14 @@ const CATEGORY_ICONS = {
   'Machining': '<path d="M4 4h16v4H4v4h16v4H4v4h16"/>'
 };
 const DEFAULT_ICON = '<rect x="5" y="5" width="14" height="14"/>';
-const normKey = (s) => String(s || '').toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z&]+/g, ' ').trim();
+const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z&]+/g, ' ').trim();
 
-function categoryHtml(die) {
+function categoryPath(die) {
   const names = Object.keys(CATEGORY_ICONS);
   const wants = [die.icon, die.title, die.heading, die.subtitle].map(normKey).filter(Boolean);
   let key = names.find((k) => wants.includes(normKey(k)));
   if (!key) key = names.find((k) => wants.some((w) => w.includes(normKey(k))));
-  const path = key ? CATEGORY_ICONS[key] : DEFAULT_ICON;
-  return `<i class="ic ic-cat" aria-hidden="true"><svg viewBox="0 0 24 24">${path}</svg></i>`;
-}
-
-function iconsHtml(items) {
-  return `<span class="die-icons" data-n="${items.length}">${items.join('')}</span>`;
-}
-
-function imgHtml(src, cls) {
-  return `<img class="${cls}" src="${src}" alt="" decoding="async" onerror="this.remove()">`;
-}
-
-function dieMarks(die, wafer) {
-  if (wafer === 'skills') return { kind: 'icons', html: iconsHtml([categoryHtml(die)]) };
-  if (die.logo) return { kind: 'logo', html: imgHtml(die.logo, 'die-logo') };
-  if (die.image) return { kind: 'photo', html: imgHtml(die.image, 'die-photo') + imgHtml(die.image, 'die-thumb') };
-  return { kind: '', html: '' };
+  return key ? CATEGORY_ICONS[key] : DEFAULT_ICON;
 }
 
 const FAB_STEPS = [
@@ -60,7 +34,6 @@ const FAB_REPLAY_MS = 9000;
 const FAB_LEAD_MS = 1500;
 const FAB_TAIL_MS = 1500;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let heroInView = true;
 
 function buildHero() {
   const hero = $('hero-name');
@@ -248,9 +221,7 @@ async function openProject(die, originEl) {
   if (projectOrigin && !noMotion()) morph($('project').querySelector('.card'), projectOrigin.getBoundingClientRect(), true);
 }
 
-const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* The detail card grows out of the die that was clicked and shrinks back into it on close. */
 function morph(card, rect, opening) {
   const r = card.getBoundingClientRect();
   const from = `translate(${rect.left - r.left}px, ${rect.top - r.top}px) scale(${rect.width / r.width}, ${rect.height / r.height})`;
@@ -316,8 +287,6 @@ function bind() {
         }
       }
     }
-    if (e.key === 'Escape') closeOverlays();
-    if (document.querySelector('.overlay.open')) return;
   });
 }
 
