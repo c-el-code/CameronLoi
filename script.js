@@ -30,10 +30,26 @@ const FAB_STEPS = [
   ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650],
 ];
 const FAB_SLOW = 0.9;
-const FAB_REPLAY_MS = 9000;
-const FAB_LEAD_MS = 1500;
+const FAB_REPLAY_MS = 8000;
+const FAB_LEAD_MS = 900;
+const FAB_REPEAT_LEAD_MS = 300;
+const INTRO_WAFER_MS = 650;
 const FAB_TAIL_MS = 1500;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let heroInView = true;
+
+/* page intro: html.intro is set in the head; startIntro adds html.go once fonts are ready */
+const introOn = document.documentElement.classList.contains('intro');
+let goIntro;
+const introGo = introOn ? new Promise((r) => (goIntro = r)) : Promise.resolve();
+const introWafer = introGo.then(() => (introOn ? sleep(INTRO_WAFER_MS) : 0));
+
+async function startIntro() {
+  if (!introOn) return;
+  await Promise.race([Promise.all([document.fonts.load('600 16px "Instrument Sans"'), document.fonts.ready]), sleep(1200)]);
+  document.documentElement.classList.add('go');
+  goIntro();
+}
 
 function buildHero() {
   const hero = $('hero-name');
@@ -72,14 +88,14 @@ function showStep(i) {
   label.classList.add('swap');
 }
 
-async function playFab(hero) {
+async function playFab(hero, canSkip) {
   let skipped = false;
   let wake = null;
   const skip = () => {
     skipped = true;
     if (wake) wake();
   };
-  ['pointerdown', 'keydown'].forEach((type) => addEventListener(type, skip, { once: true }));
+  if (canSkip) ['pointerdown', 'keydown'].forEach((type) => addEventListener(type, skip, { once: true }));
   const pause = (ms) => new Promise((resolve) => {
     wake = resolve;
     setTimeout(resolve, ms);
@@ -89,7 +105,7 @@ async function playFab(hero) {
     showStep(i);
     await pause(FAB_STEPS[i][1] * FAB_SLOW);
   }
-  ['pointerdown', 'keydown'].forEach((type) => removeEventListener(type, skip));
+  if (canSkip) ['pointerdown', 'keydown'].forEach((type) => removeEventListener(type, skip));
   hero.dataset.stage = 'done';
   hero.classList.add('fab-done');
   showStep(FAB_STEPS.length);
@@ -115,26 +131,37 @@ async function runFab() {
   const hero = $('hero-name');
   if (!hero.querySelector('.fab-layers')) return;
   await Promise.race([document.fonts.ready, sleep(1500)]);
+  await introGo;
   const steps = $('fab-steps');
   let busy = false;
-  const run = async () => {
+  let wakeIdle = null;
+  const run = async (lead, canSkip) => {
     busy = true;
     standby();
     steps.classList.add('show');
-    await sleep(FAB_LEAD_MS);
-    await playFab(hero);
+    await sleep(lead);
+    await playFab(hero, canSkip);
     await sleep(FAB_TAIL_MS);
     steps.classList.remove('show');
     busy = false;
   };
-  hero.style.cursor = 'pointer';
-  hero.addEventListener('click', async () => {
-    if (busy) return;
-    busy = true;
-    await resetFab(hero);
-    run();
+  const idle = (ms) => new Promise((resolve) => {
+    wakeIdle = resolve;
+    setTimeout(resolve, ms);
   });
-  run();
+  new IntersectionObserver(([e]) => (heroInView = e.isIntersecting)).observe(hero);
+  hero.style.cursor = 'pointer';
+  hero.addEventListener('click', () => {
+    if (!busy && wakeIdle) wakeIdle();
+  });
+  /* plays once, then replays every FAB_REPLAY_MS while the hero is on screen; a click replays now */
+  for (let first = true; ; first = false) {
+    const t0 = performance.now();
+    if (!first) await resetFab(hero);
+    await run(first ? FAB_LEAD_MS : FAB_REPEAT_LEAD_MS, first);
+    await idle(Math.max(0, FAB_REPLAY_MS - (performance.now() - t0)));
+    while (document.hidden || !heroInView) await sleep(300);
+  }
 }
 
 function setText() {
@@ -294,4 +321,5 @@ function setCurrent(k) { current = k; }
 
 setText();
 bind();
+startIntro();
 runFab();

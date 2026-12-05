@@ -308,5 +308,6 @@ function frame(t) {
   keys.forEach((k) => { renderer.initTexture(store[k].tex); renderer.initTexture(store[k].mask); });
   swap(key);
   renderer.setAnimationLoop(frame);
+  await introWafer;
   view.classList.add('ready');
 })();
