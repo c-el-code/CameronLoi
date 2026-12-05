@@ -254,7 +254,7 @@ const aim = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
    touch: a horizontal drag spins it (touch-action keeps vertical swipes scrolling the page);
    otherwise it sways on its own and tilts a little as the page scrolls. */
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
-const DRAG_RANGE = 110; /* px of finger travel for full spin */
+const DRAG_RANGE = 115; /* px of finger travel for full spin */
 const drag = { id: null, x0: 0, a0: 0, moved: false };
 let scrollRel = 0;
 function readScroll() {
@@ -323,7 +323,7 @@ function frame(t) {
   const flipFade = Math.cos(Math.min(Math.abs(spin), Math.PI / 2)) ** 4;
   const ease = (n) => (reduce ? 1 : 1 - Math.exp(-dt * n));
   if (coarse && !reduce) {
-    if (drag.id === null) aim.x += (Math.sin(t / 2200) * 0.45 - aim.x) * ease(1.2);
+    if (drag.id === null) aim.x += (0 - aim.x) * ease(1.2);
     aim.y = clamp1(scrollRel * 1.2);
   }
   const follow = drag.id === null ? 5 : 10;
