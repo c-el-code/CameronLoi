@@ -31,10 +31,9 @@ const FAB_STEPS = [
   ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650],
 ];
 const FAB_SLOW = 0.9;
-const FAB_REPLAY_MS = 8000;
+const FAB_REST_MS = 8000;
 const FAB_LEAD_MS = 1800;
 const FAB_REPEAT_LEAD_MS = 300;
-const FAB_RESET_MS = 450;
 const INTRO_WAFER_MS = 650;
 const FAB_TAIL_MS = 1500;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -142,12 +141,10 @@ async function runFab() {
     standby();
     steps.classList.add('show');
     await sleep(lead);
-    const playStart = performance.now();
     await playFab(hero, canSkip);
     await sleep(FAB_TAIL_MS);
     steps.classList.remove('show');
     busy = false;
-    return playStart;
   };
   const idle = (ms) => new Promise((resolve) => {
     wakeIdle = resolve;
@@ -158,12 +155,11 @@ async function runFab() {
   hero.addEventListener('click', () => {
     if (!busy && wakeIdle) wakeIdle();
   });
-  /* each reveal starts FAB_REPLAY_MS after the previous one began, while the hero is on screen; a click replays now */
-  const prep = FAB_RESET_MS + FAB_REPEAT_LEAD_MS;
+  /* after a reveal finishes the name rests for FAB_REST_MS, then fades out and plays again; a click replays now */
   for (let first = true; ; first = false) {
     if (!first) await resetFab(hero);
-    const playStart = await run(first ? FAB_LEAD_MS : FAB_REPEAT_LEAD_MS, first);
-    await idle(Math.max(0, FAB_REPLAY_MS - (performance.now() - playStart) - prep));
+    await run(first ? FAB_LEAD_MS : FAB_REPEAT_LEAD_MS, first);
+    await idle(FAB_REST_MS - FAB_TAIL_MS);
     while (document.hidden || !heroInView) await sleep(300);
   }
 }
@@ -211,11 +207,32 @@ function richText(text) {
   return out.map((x) => (Array.isArray(x) ? x.join('') + '</ul>' : x)).join('');
 }
 
+const KIND = { projects: 'Project', experience: 'Experience', skills: 'Skills' };
 let projectOrigin = null;
-async function openProject(die, originEl) {
-  $('p-title').textContent = die.heading || die.title;
+let projectIndex = 0;
+let stepping = false;
+const pad2 = (n) => String(n).padStart(2, '0');
+const hitFor = (die) => [...document.querySelectorAll('#chips .hit')].find((b) => b._die === die) || null;
+
+function replaySwap(dir) {
+  const grid = $('p-grid');
+  grid.style.setProperty('--dir', dir || 0);
+  grid.classList.remove('swap');
+  void grid.offsetWidth;
+  grid.classList.add('swap');
+}
+
+async function fillProject(die) {
   const isSkill = current === 'skills';
-  $('p-meta').textContent = [die.role || die.subtitle, isSkill ? '' : die.period].filter(Boolean).join(', ');
+  const dies = WAFERS[current].dies;
+  projectIndex = dies.indexOf(die);
+  $('project').dataset.k = current;
+  $('p-count').innerHTML = `<span class="plabel">${esc(WAFERS[current].label)}</span><b>${pad2(projectIndex + 1)}</b> / ${pad2(dies.length)}`;
+  $('p-title').textContent = die.heading || die.title;
+  $('p-meta').textContent = [KIND[current], isSkill ? '' : die.period].filter(Boolean).join(' · ');
+  const role = die.role || die.subtitle || '';
+  $('p-role').textContent = role;
+  $('p-role').hidden = !role;
   const sections = current === 'projects';
   const parts = [die.what, die.how, die.why].filter(Boolean);
   const joiner = parts.some((t) => t.includes('\n')) ? '\n' : ' ';
@@ -227,14 +244,16 @@ async function openProject(die, originEl) {
     $(`p-${k}`).innerHTML = richText(die[k]);
     $(`p-${k}`).parentElement.hidden = !die[k];
   });
-  $('p-tags-title').textContent = isSkill ? 'Skills' : 'Skills used';
+  $('p-tags-title').textContent = 'Skills used';
+  $('p-tags-title').hidden = isSkill;
   $('p-tags-wrap').hidden = !(die.tags || []).length;
   $('p-tags').innerHTML = (die.tags || []).map((t) => `<span>${t}</span>`).join('');
-  const photo = $('p-photo');
-  photo.hidden = !die.image;
-  photo.classList.toggle('generated', !die.image);
   $('project').querySelector('.card-body').scrollTop = 0;
+
+  const photo = $('p-photo');
+  photo.className = 'photo';
   photo.innerHTML = '';
+  let hasMedia = true;
   if (die.image) {
     const img = new Image();
     img.alt = die.title;
@@ -245,14 +264,47 @@ async function openProject(die, originEl) {
     };
     img.src = die.image;
     photo.appendChild(img);
-    await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+    if (die.logo && die.logo !== die.image) {
+      const logo = new Image();
+      logo.className = 'plogo';
+      logo.alt = '';
+      logo.onerror = () => logo.remove();
+      logo.src = die.logo;
+      photo.appendChild(logo);
+    }
+    await Promise.race([img.decode().catch(() => {}), sleep(1500)]);
+  } else if (isSkill) {
+    photo.classList.add('glyph');
+    photo.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${categoryPath(die)}</svg>`;
+  } else {
+    hasMedia = false;
   }
+  $('p-media').hidden = !hasMedia;
+  $('p-grid').classList.toggle('solo', !hasMedia);
+}
+
+async function openProject(die, originEl) {
+  await fillProject(die);
   projectOrigin = originEl || null;
   openOverlay('project');
+  replaySwap(0);
   if (projectOrigin && !noMotion()) morph($('project').querySelector('.card'), projectOrigin.getBoundingClientRect(), true);
 }
 
+/* prev/next inside the open card; content slides in from the direction of travel */
+async function stepProject(delta) {
+  if (stepping || !$('project').classList.contains('open')) return;
+  const dies = WAFERS[current].dies;
+  if (dies.length < 2) return;
+  stepping = true;
+  const next = dies[(projectIndex + delta + dies.length) % dies.length];
+  await fillProject(next);
+  projectOrigin = hitFor(next);
+  replaySwap(delta);
+  stepping = false;
+}
 
+/* detail card animates from the clicked die's rect and back on close */
 function morph(card, rect, opening) {
   const r = card.getBoundingClientRect();
   const from = `translate(${rect.left - r.left}px, ${rect.top - r.top}px) scale(${rect.width / r.width}, ${rect.height / r.height})`;
@@ -302,6 +354,17 @@ function bind() {
   document.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', closeOverlays));
   document.querySelectorAll('.overlay').forEach((el) => el.addEventListener('click', (e) => e.target === el && closeOverlays()));
   $('email-row').addEventListener('click', copyEmail);
+  $('p-prev').addEventListener('click', () => stepProject(-1));
+  $('p-next').addEventListener('click', () => stepProject(1));
+  let sx = 0;
+  let sy = 0;
+  const card = $('project').querySelector('.card');
+  card.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  card.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) stepProject(dx < 0 ? 1 : -1);
+  }, { passive: true });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Tab') {
       const open = document.querySelector('.overlay.open');
@@ -317,6 +380,11 @@ function bind() {
           first.focus();
         }
       }
+    }
+    if (e.key === 'Escape') closeOverlays();
+    if (document.querySelector('#project.open') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      stepProject(e.key === 'ArrowRight' ? 1 : -1);
     }
   });
 }

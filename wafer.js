@@ -104,7 +104,7 @@ function drawKey(k) {
   g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.clip();
   g.fillStyle = th.lane; g.fillRect(0, 0, 2048, 2048);
   g.fillStyle = th.die;
-  for (let r = 0; r < 17; r++) for (let q = 0; q < 17; q++) if (!live.has(r + ',' + q)) { const [x, y] = pos(r, q); g.fillRect(x, y, DW, DH); }
+  for (let r = -1; r < 18; r++) for (let q = 0; q < 17; q++) if (!live.has(r + ',' + q)) { const [x, y] = pos(r, q); g.fillRect(x, y, DW, DH); }
   const sh = g.createLinearGradient(300, 200, 1750, 1850);
   sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(10,20,60,.14)');
   g.fillStyle = sh; g.fillRect(0, 0, 2048, 2048);
