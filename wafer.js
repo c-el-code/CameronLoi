@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const keys = Object.keys(WAFERS);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const stage = document.getElementById('stage3d');
 const view = document.getElementById('view');
 const layer = document.getElementById('chips');
@@ -191,7 +192,7 @@ function buildHits(k) {
     b.type = 'button';
     b.className = 'hit';
     b.setAttribute('aria-label', `Open ${die.title}`);
-    b.addEventListener('click', () => (zoomed ? openProject(die, b) : setZoom(true)));
+    b.addEventListener('click', () => { if (!drag.moved) zoomed ? openProject(die, b) : setZoom(true); });
     b._die = die;
     layer.appendChild(b);
   });
@@ -230,7 +231,7 @@ function setZoom(on) {
     b.classList.toggle('on', a);
     b.setAttribute('aria-pressed', a);
   });
-  if (on) {
+  if (on && !coarse) {
     const r = stage.getBoundingClientRect();
     if (r.top < 70 || r.bottom > innerHeight - 10) stage.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
   }
@@ -248,7 +249,39 @@ addEventListener('keydown', (e) => {
 });
 
 const aim = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
-addEventListener('pointermove', (e) => { aim.x = (e.clientX / innerWidth - 0.5) * 2; aim.y = (e.clientY / innerHeight - 0.5) * 2; });
+
+/* mouse: the wafer follows the cursor.
+   touch: a horizontal drag spins it (touch-action keeps vertical swipes scrolling the page);
+   otherwise it sways on its own and tilts a little as the page scrolls. */
+const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+const DRAG_RANGE = 110; /* px of finger travel for full spin */
+const drag = { id: null, x0: 0, a0: 0, moved: false };
+let scrollRel = 0;
+function readScroll() {
+  const r = stage.getBoundingClientRect();
+  scrollRel = (r.top + r.height / 2 - innerHeight / 2) / innerHeight;
+}
+if (coarse && !reduce) {
+  addEventListener('scroll', readScroll, { passive: true });
+  addEventListener('resize', readScroll);
+}
+stage.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  drag.id = e.pointerId; drag.x0 = e.clientX; drag.a0 = aim.x; drag.moved = false;
+});
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    aim.x = (e.clientX / innerWidth - 0.5) * 2;
+    aim.y = (e.clientY / innerHeight - 0.5) * 2;
+  } else if (e.pointerId === drag.id) {
+    const dx = e.clientX - drag.x0;
+    if (Math.abs(dx) > 8) drag.moved = true;
+    aim.x = clamp1(drag.a0 + dx / DRAG_RANGE);
+  }
+});
+const endDrag = (e) => { if (e.pointerId === drag.id) { drag.id = null; setTimeout(() => { drag.moved = false; }, 60); } };
+addEventListener('pointerup', endDrag);
+addEventListener('pointercancel', endDrag);
 new ResizeObserver(() => {
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
   camera.aspect = stage.clientWidth / stage.clientHeight;
@@ -289,8 +322,13 @@ function frame(t) {
   }
   const flipFade = Math.cos(Math.min(Math.abs(spin), Math.PI / 2)) ** 4;
   const ease = (n) => (reduce ? 1 : 1 - Math.exp(-dt * n));
-  cur.x += (aim.x - cur.x) * ease(5);
-  cur.y += (aim.y - cur.y) * ease(5);
+  if (coarse && !reduce) {
+    if (drag.id === null) aim.x += (Math.sin(t / 2200) * 0.45 - aim.x) * ease(1.2);
+    aim.y = clamp1(scrollRel * 1.2);
+  }
+  const follow = drag.id === null ? 5 : 10;
+  cur.x += (aim.x - cur.x) * ease(follow);
+  cur.y += (aim.y - cur.y) * ease(follow);
   zk += ((zoomed ? 0 : 1) - zk) * ease(8);
   zNow += ((zoomed ? Z1 : Z0) - zNow) * ease(7);
   camera.position.z = zNow;
@@ -314,5 +352,6 @@ function frame(t) {
   swap(key);
   renderer.setAnimationLoop(frame);
   await introWafer;
+  readScroll();
   view.classList.add('ready');
 })();
