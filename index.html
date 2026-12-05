@@ -19,8 +19,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="images/camel.png" type="image/png">
-<script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('fab-run', 'intro');</script>
-<link rel="stylesheet" href="style.css?v=22">
+<script>
+(function () {
+  var d = document.documentElement, v = 'wafer';
+  try { if (localStorage.getItem('view') === 'list') v = 'list'; } catch (e) {}
+  if (location.hash === '#list') v = 'list'; else if (location.hash === '#wafer') v = 'wafer';
+  d.dataset.view = v;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('fab-run', 'intro');
+  if (v === 'wafer') ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js', 'wafer.js?v=26'].forEach(function (href) {
+    var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l);
+  });
+})();
+</script>
+<link rel="stylesheet" href="style.css?v=23">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -38,32 +49,53 @@
 
 <main class="main">
   <div class="title">
-    <div class="portrait rise" style="--i:0"><img id="hero-photo" src="images/profile.svg" alt="Portrait of Cameron Loi" width="130" height="130"></div>
-    <h1 id="hero-name" class="fab" style="--i:1"></h1>
-    <div class="fab-steps" id="fab-steps" aria-hidden="true">
+    <div class="portrait rise" style="--i:0"><img id="hero-photo" src="images/CPhoto.JPG" alt="Portrait of Cameron Loi" width="112" height="112" fetchpriority="high" decoding="async"></div>
+    <div class="namewrap">
+      <h1 id="hero-name" class="fab" style="--i:1"></h1>
+  <div class="fab-steps" id="fab-steps" aria-hidden="true">
       <div class="fab-track" id="fab-track"></div>
       <p class="fab-meta"><span class="fab-num" id="fab-num"></span><span class="fab-label" id="fab-label"></span></p>
+      </div>
     </div>
     <h2 id="hero-headline" class="rise" style="--i:2"></h2>
     <p id="hero-summary" class="rise" style="--i:3"></p>
   </div>
 
-  <div class="scopebar">
-  <nav class="wtabs rise" style="--i:4" id="tabs" aria-label="Sections">
-    <button data-k="projects" aria-pressed="true">Projects</button>
-    <button data-k="experience" aria-pressed="false">Experience</button>
-    <button data-k="skills" aria-pressed="false">Skills</button>
-  </nav>
+  <div class="toolbar rise" style="--i:4" id="toolbar">
+    <nav class="wtabs" id="tabs" aria-label="Sections">
+      <button data-k="projects" aria-pressed="true">Projects</button>
+      <button data-k="experience" aria-pressed="false">Experience</button>
+      <button data-k="skills" aria-pressed="false">Skills</button>
+    </nav>
+    <div class="vtoggle" id="vtoggle" role="group" aria-label="View">
+      <button type="button" data-view="wafer" aria-pressed="true">Wafer explorer</button>
+      <button type="button" data-view="list" aria-pressed="false">List</button>
+    </div>
+  </div>
+
+  <div class="explorer" id="explorer">
     <div class="scope-group rise" style="--i:5"><span class="scope-title">Microscope objective</span><div class="turret" role="group" aria-label="Magnification">
           <button class="scope-btn on" data-zoom="0" aria-pressed="true"><svg class="lens" viewBox="0 0 32 44" aria-hidden="true"><rect x="11.5" y="4" width="9" height="4.5" rx="1.2"/><path d="M8.5 8.5h15v14h-15z"/><path class="ring" d="M8.5 15.5h15"/><path d="M8.5 22.5l3.2 8.5h8.6l3.2-8.5"/><ellipse cx="16" cy="33.6" rx="4.4" ry="1.7"/></svg><span>1.25&times;<small>Overview</small></span></button>
           <button class="scope-btn" data-zoom="1" aria-pressed="false"><svg class="lens" viewBox="0 0 32 44" aria-hidden="true"><rect x="11.5" y="1.5" width="9" height="4.5" rx="1.2"/><path d="M8.5 6h15v22h-15z"/><path class="ring" d="M8.5 12h15"/><path class="fine" d="M8.5 19h15"/><path d="M8.5 28l3.2 9h8.6l3.2-9"/><ellipse cx="16" cy="39.4" rx="4.4" ry="1.7"/></svg><span>5&times;<small>Inspect dies</small></span></button>
         </div></div>
-  </div>
   <div class="stage3d" id="stage3d" data-k="projects">
     <div id="view"><canvas id="c3d" aria-hidden="true"></canvas><div id="chips"></div><div class="eyepiece" aria-hidden="true"></div></div>
   </div>
+  </div>
 
+  <div class="listview" id="listview"></div>
+  <noscript><p class="noscript">This portfolio needs JavaScript. Email camerondotel@gmail.com or find Cameron on LinkedIn at linkedin.com/in/cameron-loi.</p></noscript>
 </main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <p id="footer-note"></p>
+    <nav class="footer-links" aria-label="Contact">
+      <a id="footer-email" href="#">Email</a>
+      <a id="footer-linkedin" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+    </nav>
+  </div>
+</footer>
 
 <div class="overlay" id="project" role="dialog" aria-modal="true" aria-labelledby="p-title">
   <div class="card card-project">
@@ -122,8 +154,7 @@
   </div>
 </div>
 
-<script src="data.js?v=14"></script>
-<script src="script.js?v=25"></script>
-<script type="module" src="wafer.js?v=25"></script>
+<script src="data.js?v=15"></script>
+<script src="script.js?v=26"></script>
 </body>
 </html>

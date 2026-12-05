@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const keys = Object.keys(WAFERS);
+const root = document.documentElement;
+const listMode = () => root.dataset.view === 'list';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const stage = document.getElementById('stage3d');
@@ -17,6 +19,7 @@ const THEME = {
   skills:     { rim: '#a592e3', lane: '#c2b3ee', die: '#876ad4', edge: '#6c50bb', film: 0.42, glint: 0.06 }
 };
 
+let key = current; /* the wafer the page has selected */
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c3d'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
@@ -38,12 +41,13 @@ const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), {
 });
 geo.translate(0, 0, -0.014);
 
-/* one canvas texture per wafer, drawn and uploaded up front so a tab switch is just a texture swap */
-const S = innerWidth >= 900 ? 4096 : 3072, K = S / 2048;
+/* one canvas texture per wafer. Each is created and painted on demand: the selected wafer first, the others while idle. */
+const S = Math.min(innerWidth >= 900 ? 4096 : 3072, renderer.capabilities.maxTextureSize), K = S / 2048;
 const U = 1024, DW = 121, DH = 107, PX = 127, PY = 113;
 const store = {};
 let g;
-keys.forEach((k) => {
+function ensure(k) {
+  if (store[k]) return store[k];
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const tex = new THREE.CanvasTexture(cv);
@@ -51,29 +55,36 @@ keys.forEach((k) => {
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   tex.repeat.set(0.5, 0.5);
   tex.offset.set(0.5, 0.5);
-  store[k] = { cv, tex };
-});
+  const mc = document.createElement('canvas');
+  mc.width = mc.height = 1024;
+  const m = mc.getContext('2d');
+  m.fillStyle = '#fff'; m.fillRect(0, 0, 1024, 1024);
+  m.fillStyle = '#404040';
+  WAFERS[k].dies.forEach((d) => m.fillRect(512 + (d.col - 8) * PX / 2 - DW / 4, 512 + (d.row - 8) * PY / 2 - DH / 4, DW / 2, DH / 2));
+  return (store[k] = { cv, tex, mask: new THREE.CanvasTexture(mc), drawn: false });
+}
 
-const imgs = {}, waits = [];
-let ready = false;
-function loadImg(src) {
-  if (!src) return null;
-  if (!imgs[src]) {
-    const im = new Image();
-    waits.push(new Promise((res) => {
-      im.onload = () => { res(); if (ready) redrawAll(); };
-      im.onerror = () => { im.bad = true; res(); };
-    }));
-    im.src = src;
-    imgs[src] = im;
-  }
-  const im = imgs[src];
-  return im.complete && !im.bad && im.naturalWidth ? im : null;
+/* images load per wafer. Late arrivals repaint that wafer once, after a short pause so a burst costs one upload. */
+const loaded = new Map();
+const dirty = new Set();
+let dirtyTimer = 0;
+function queueRedraw(k) {
+  dirty.add(k);
+  clearTimeout(dirtyTimer);
+  dirtyTimer = setTimeout(() => {
+    dirty.forEach((d) => { if (store[d] && store[d].drawn) drawKey(d); });
+    dirty.clear();
+  }, 140);
 }
-function iconSrc(die) {
-  const inner = categoryPath(die);
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1">${inner}</svg>`);
+function loadKey(k) {
+  return Promise.all(WAFERS[k].dies.map((die) => {
+    const src = dieSource(k, die);
+    return fetchImage(src).then((im) => {
+      if (im && im.naturalWidth && !loaded.has(src)) { loaded.set(src, im); queueRedraw(k); }
+    });
+  }));
 }
+function loadImg(src) { return (src && loaded.get(src)) || null; }
 function cover(im, x, y, w, h) {
   const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / s, sh = h / s;
   g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
@@ -94,7 +105,7 @@ function label(text, x, y, color) {
 
 function drawKey(k) {
   const th = THEME[k], live = new Map(WAFERS[k].dies.map((d) => [d.row + ',' + d.col, d]));
-  g = store[k].cv.getContext('2d');
+  g = ensure(k).cv.getContext('2d');
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.setTransform(K, 0, 0, K, 0, 0);
@@ -144,23 +155,13 @@ function drawKey(k) {
   g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3;
   g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.stroke();
   store[k].tex.needsUpdate = true;
+  store[k].drawn = true;
 }
-function makeMask(k) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 1024;
-  const m = c.getContext('2d');
-  m.fillStyle = '#fff'; m.fillRect(0, 0, 1024, 1024);
-  m.fillStyle = '#404040';
-  WAFERS[k].dies.forEach((d) => m.fillRect(512 + (d.col - 8) * PX / 2 - DW / 4, 512 + (d.row - 8) * PY / 2 - DH / 4, DW / 2, DH / 2));
-  store[k].mask = new THREE.CanvasTexture(c);
-}
-keys.forEach(makeMask);
-function redrawAll() { keys.forEach(drawKey); }
 
 /* shimmer: faint thin-film colour drift and a highlight band that follows tilt.
    The mask keeps it mostly on bare silicon and off the printed dies. */
 const uni = { uMask: { value: null }, uShift: { value: 0 }, uBand: { value: -0.28 }, uFilm: { value: 0.3 }, uGlint: { value: 0 }, uFade: { value: 1 } };
-const face = new THREE.MeshPhysicalMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.42, clearcoat: 0.1, clearcoatRoughness: 0.35, envMapIntensity: 0.72 });
+const face = new THREE.MeshPhysicalMaterial({ map: ensure(key).tex, metalness: 0.1, roughness: 0.42, clearcoat: 0.1, clearcoatRoughness: 0.35, envMapIntensity: 0.72 });
 face.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, uni);
   sh.fragmentShader = sh.fragmentShader
@@ -177,14 +178,14 @@ float d = dot(vMapUv - 0.5, normalize(vec2(0.8, 0.6)));
 outgoingLight += vec3(0.09 * m * exp(-pow((d - uBand) / 0.16, 2.0)));
 #include <opaque_fragment>`);
 };
-const side = new THREE.MeshStandardMaterial({ color: THEME[keys[0]].edge, metalness: 0.7, roughness: 0.28, envMapIntensity: 0.9 });
+const side = new THREE.MeshStandardMaterial({ color: THEME[key].edge, metalness: 0.7, roughness: 0.28, envMapIntensity: 0.9 });
 const holder = new THREE.Group();
 holder.add(new THREE.Mesh(geo, [face, side]));
 scene.add(holder);
 
 /* invisible buttons over each die */
 const Z0 = 4.2;
-let Z1 = 1.3, zoomed = false, zNow = Z0, zk = 1, key = keys[0], flip = null, pending = false;
+let Z1 = 1.3, zoomed = false, zNow = Z0, zk = 1, flip = null, pending = false;
 function buildHits(k) {
   layer.innerHTML = '';
   WAFERS[k].dies.forEach((die) => {
@@ -200,8 +201,10 @@ function buildHits(k) {
 function swap(k) {
   key = k;
   setCurrent(k);
-  face.map = store[k].tex;
-  uni.uMask.value = store[k].mask;
+  const s = ensure(k);
+  if (!s.drawn) drawKey(k);
+  face.map = s.tex;
+  uni.uMask.value = s.mask;
   uni.uFilm.value = THEME[k].film;
   uni.uGlint.value = THEME[k].glint;
   side.color.set(THEME[k].edge);
@@ -209,6 +212,8 @@ function swap(k) {
 }
 
 function start(k) {
+  ensure(k);
+  loadKey(k);
   if (reduce) return swap(k);
   layer.classList.add('hide');
   flip = { t0: performance.now(), dir: keys.indexOf(k) > keys.indexOf(key) ? 1 : -1, to: k, swapped: false };
@@ -237,12 +242,12 @@ function setZoom(on) {
   }
 }
 lenses.forEach((b) => b.addEventListener('click', () => setZoom(b.dataset.zoom === '1')));
-tabs.forEach((b) => b.addEventListener('click', () => go(b.dataset.k)));
+tabs.forEach((b) => b.addEventListener('click', () => { if (!listMode()) go(b.dataset.k); }));
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && zoomed && !document.querySelector('.overlay.open')) setZoom(false);
 }, true);
 addEventListener('keydown', (e) => {
-  if (document.querySelector('.overlay.open')) return;
+  if (listMode() || document.querySelector('.overlay.open')) return;
   const i = keys.indexOf(key);
   if (e.key === 'ArrowRight') go(keys[(i + 1) % keys.length]);
   if (e.key === 'ArrowLeft') go(keys[(i + keys.length - 1) % keys.length]);
@@ -260,10 +265,6 @@ let scrollRel = 0;
 function readScroll() {
   const r = stage.getBoundingClientRect();
   scrollRel = (r.top + r.height / 2 - innerHeight / 2) / innerHeight;
-}
-if (coarse && !reduce) {
-  addEventListener('scroll', readScroll, { passive: true });
-  addEventListener('resize', readScroll);
 }
 stage.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') return;
@@ -283,6 +284,7 @@ const endDrag = (e) => { if (e.pointerId === drag.id) { drag.id = null; setTimeo
 addEventListener('pointerup', endDrag);
 addEventListener('pointercancel', endDrag);
 new ResizeObserver(() => {
+  if (!stage.clientWidth) return;
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
   camera.aspect = stage.clientWidth / stage.clientHeight;
   camera.updateProjectionMatrix();
@@ -323,6 +325,7 @@ function frame(t) {
   const flipFade = Math.cos(Math.min(Math.abs(spin), Math.PI / 2)) ** 4;
   const ease = (n) => (reduce ? 1 : 1 - Math.exp(-dt * n));
   if (coarse && !reduce) {
+    readScroll();
     if (drag.id === null) aim.x += (0 - aim.x) * ease(1.2);
     aim.y = clamp1(scrollRel * 1.2);
   }
@@ -342,16 +345,55 @@ function frame(t) {
   place();
 }
 
+/* render only while the wafer can be seen: not in list view, not scrolled away, not in a background tab */
+let inView = true, booted = false, running = false;
+function sync() {
+  const run = booted && inView && !document.hidden && !listMode();
+  if (run === running) return;
+  running = run;
+  if (run) { last = 0; renderer.setAnimationLoop(frame); } else renderer.setAnimationLoop(null);
+}
+new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: '120px 0px' }).observe(stage);
+document.addEventListener('visibilitychange', sync);
+root.addEventListener('viewchange', () => {
+  sync();
+  if (!listMode() && current !== key) go(current);
+});
+
+const whenIdle = () => new Promise((r) => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 250)));
+/* after the first reveal, prepare the other wafers one step at a time while the browser is idle */
+async function warm() {
+  for (const k of keys) {
+    const s = ensure(k);
+    if (!s.drawn) {
+      await whenIdle();
+      await Promise.race([loadKey(k), sleep(2500)]);
+      await whenIdle();
+      if (!s.drawn) drawKey(k);
+    }
+    await whenIdle();
+    renderer.initTexture(s.tex);
+    renderer.initTexture(s.mask);
+  }
+}
+
 (async () => {
-  try { await Promise.race([document.fonts.load('600 16px "Instrument Sans"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
-  redrawAll();
-  await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 3500))]);
-  redrawAll();
-  ready = true;
-  keys.forEach((k) => { renderer.initTexture(store[k].tex); renderer.initTexture(store[k].mask); });
+  const FONT = '600 16px "Instrument Sans"';
+  let fontOk = false;
+  try { await Promise.race([document.fonts.load(FONT).then(() => (fontOk = true)), sleep(1500)]); } catch (e) {}
+  if (!fontOk) document.fonts.load(FONT).then(() => keys.forEach(queueRedraw)).catch(() => {});
+  /* only the visible wafer gates the reveal, and only briefly: slower images repaint in later */
+  ensure(key);
+  await Promise.race([loadKey(key), sleep(1800)]);
+  drawKey(key);
+  renderer.initTexture(store[key].tex);
+  renderer.initTexture(store[key].mask);
   swap(key);
-  renderer.setAnimationLoop(frame);
+  booted = true;
+  sync();
   await introWafer;
   readScroll();
   view.classList.add('ready');
+  stage.classList.add('live');
+  warm();
 })();

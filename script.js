@@ -26,6 +26,33 @@ function categoryPath(die) {
   return key ? CATEGORY_ICONS[key] : DEFAULT_ICON;
 }
 
+function iconSrc(die) {
+  const inner = categoryPath(die);
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1">${inner}</svg>`);
+}
+
+/* what each wafer paints on its dies */
+function dieSource(k, die) {
+  if (k === 'projects') return die.image;
+  if (k === 'experience') return die.logo;
+  return iconSrc(die);
+}
+
+/* one shared image cache: starts fetching early, decodes off the main thread, resolves null on failure */
+const imageCache = new Map();
+function fetchImage(src) {
+  if (!src) return Promise.resolve(null);
+  if (!imageCache.has(src)) {
+    imageCache.set(src, new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(im));
+      im.onerror = () => resolve(null);
+      im.src = src;
+    }));
+  }
+  return imageCache.get(src);
+}
+
 const FAB_STEPS = [
   ['Substrate', 400], ['Deposition', 650], ['Spin coat', 600], ['Mask align', 550], ['Exposure', 850],
   ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650],
@@ -170,7 +197,11 @@ function setText() {
   buildHero();
   $('hero-headline').textContent = SITE.headline;
   $('hero-summary').textContent = SITE.summary;
-  $('hero-photo').src = SITE.photo;
+  const photo = $('hero-photo');
+  if (photo.getAttribute('src') !== SITE.photo) photo.src = SITE.photo;
+  $('footer-note').textContent = `\u00a9 ${new Date().getFullYear()} ${SITE.name}`;
+  $('footer-email').href = `mailto:${SITE.email}`;
+  $('footer-linkedin').href = SITE.linkedin;
   $('email-value').textContent = SITE.email;
   $('linkedin-value').textContent = SITE.linkedin.replace(/^https?:\/\//, '');
   $('linkedin-row').href = SITE.linkedin;
@@ -188,7 +219,14 @@ function placeholderDie(seed) {
   return svg + '</svg>';
 }
 
-const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/* the text shown for a die: description, or what + how + why joined */
+function bodyText(die) {
+  const parts = [die.what, die.how, die.why].filter(Boolean);
+  const joiner = parts.some((t) => t.includes('\n')) ? '\n' : ' ';
+  return die.description || parts.join(joiner);
+}
 
 function richText(text) {
   const out = [];
@@ -235,8 +273,7 @@ async function fillProject(die) {
   $('p-role').hidden = !role;
   const sections = current === 'projects';
   const parts = [die.what, die.how, die.why].filter(Boolean);
-  const joiner = parts.some((t) => t.includes('\n')) ? '\n' : ' ';
-  const text = die.description || parts.join(joiner);
+  const text = bodyText(die);
   $('p-desc').hidden = sections || !text;
   $('p-fields').hidden = !sections || !parts.length;
   $('p-desc').innerHTML = richText(text);
@@ -247,7 +284,7 @@ async function fillProject(die) {
   $('p-tags-title').textContent = 'Skills used';
   $('p-tags-title').hidden = isSkill;
   $('p-tags-wrap').hidden = !(die.tags || []).length;
-  $('p-tags').innerHTML = (die.tags || []).map((t) => `<span>${t}</span>`).join('');
+  $('p-tags').innerHTML = (die.tags || []).map((t) => `<span>${esc(t)}</span>`).join('');
   $('project').querySelector('.card-body').scrollTop = 0;
 
   const photo = $('p-photo');
@@ -391,7 +428,128 @@ function bind() {
 
 function setCurrent(k) { current = k; }
 
+/* ---------- list view ---------- */
+function glanceHTML() {
+  const rows = (SITE.glance || []).map((r) => `<div class="grow"><dt>${esc(r.label)}</dt><dd>${richText(r.value)}</dd></div>`);
+  rows.push(`<div class="grow"><dt>Contact</dt><dd><p><a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a></p><p><a href="${esc(SITE.linkedin)}" target="_blank" rel="noopener noreferrer">${esc(SITE.linkedin.replace(/^https?:\/\//, ''))}</a></p></dd></div>`);
+  return `<section class="lsec" aria-labelledby="l-glance"><h2 id="l-glance">At a glance</h2><dl class="grid-dl">${rows.join('')}</dl></section>`;
+}
+
+function thumbHTML(k, die) {
+  const photo = k === 'projects' ? die.image : die.image && die.image !== die.logo ? die.image : '';
+  const logo = !photo && k === 'experience' ? die.logo : '';
+  const src = photo || logo;
+  if (!src) return '';
+  return `<div class="entry-thumb${logo ? ' logo' : ''}"><img src="${esc(src)}" alt="" width="120" height="90" loading="lazy" decoding="async" onerror="this.parentNode.remove()"></div>`;
+}
+
+function entryHTML(k, die) {
+  const sub = (k === 'projects' ? die.subtitle : die.role || die.subtitle) || '';
+  const award = /\b(1st|2nd|3rd) place\b/i.test(sub);
+  const kind = k === 'experience' && die.subtitle ? `<span>${esc(die.subtitle)}</span>` : '';
+  const tags = (die.tags || []).length ? `<p class="entry-tags">${esc(die.tags.join(', '))}</p>` : '';
+  return `<article class="entry"><p class="entry-when">${esc(die.period || '')}${kind}</p><div class="entry-main"><h3>${esc(die.heading || die.title)}</h3>${sub ? `<p class="entry-sub${award ? ' award' : ''}">${esc(sub)}</p>` : ''}<div class="entry-text rich">${richText(bodyText(die))}</div>${tags}</div>${thumbHTML(k, die)}</article>`;
+}
+
+function sectionHTML(k) {
+  const w = WAFERS[k];
+  const inner = k === 'skills'
+    ? `<dl class="grid-dl">${w.dies.map((d) => `<div class="grow"><dt>${esc(d.heading || d.title)}</dt><dd>${esc((d.tags || []).join(', '))}</dd></div>`).join('')}</dl>`
+    : `<div class="entries">${w.dies.map((d) => entryHTML(k, d)).join('')}</div>`;
+  return `<section class="lsec" id="list-${k}" data-k="${k}" aria-labelledby="l-${k}"><h2 id="l-${k}">${esc(w.label)}</h2>${inner}</section>`;
+}
+
+function buildList() {
+  $('listview').innerHTML = glanceHTML() + keys.map(sectionHTML).join('');
+}
+
+/* ---------- view toggle: wafer explorer or list ---------- */
+const root = document.documentElement;
+const tabButtons = [...document.querySelectorAll('#tabs button[data-k]')];
+let view = root.dataset.view === 'list' ? 'list' : 'wafer';
+let waferLoaded = false;
+let spyLock = false;
+let spyTimer = 0;
+const headerBottom = () => document.querySelector('.header').getBoundingClientRect().bottom;
+
+/* wafer.js (and three.js) only load once the wafer is actually wanted */
+function loadWafer() {
+  if (waferLoaded) return;
+  waferLoaded = true;
+  import('./wafer.js?v=26').catch(() => { waferLoaded = false; });
+}
+
+function syncTabs() {
+  tabButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === current));
+}
+
+function setView(next, init) {
+  if (next !== 'list' && next !== 'wafer') return;
+  const changed = next !== view;
+  view = next;
+  root.dataset.view = next;
+  document.querySelectorAll('#vtoggle [data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === next));
+  if (!init) {
+    try { localStorage.setItem('view', next); } catch (e) {}
+    try { history.replaceState(null, '', next === 'list' ? '#list' : location.pathname + location.search); } catch (e) {}
+  }
+  if (next === 'wafer') loadWafer();
+  if (changed) {
+    root.dispatchEvent(new CustomEvent('viewchange', { detail: next }));
+    /* the page height changes with the view: keep the toolbar where the reader expects it */
+    const top = $('toolbar').getBoundingClientRect().top;
+    if (top < headerBottom()) scrollTo({ top: scrollY + top - headerBottom(), behavior: 'auto' });
+  }
+  if (next === 'list') spy();
+  syncTabs();
+}
+
+function jump(k) {
+  const el = $(`list-${k}`);
+  if (!el) return;
+  setCurrent(k);
+  syncTabs();
+  spyLock = true;
+  clearTimeout(spyTimer);
+  spyTimer = setTimeout(() => { spyLock = false; }, 900);
+  el.scrollIntoView({ behavior: noMotion() ? 'auto' : 'smooth', block: 'start' });
+}
+
+/* highlight the tab for the section being read */
+function spy() {
+  if (view !== 'list' || spyLock) return;
+  const line = headerBottom() + (innerWidth >= 700 ? 56 : 0) + 48;
+  let k = keys[0];
+  keys.forEach((key) => { if ($(`list-${key}`).getBoundingClientRect().top <= line) k = key; });
+  /* the last section can never reach the top line, so the bottom of the page counts as reading it */
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) k = keys[keys.length - 1];
+  if (k !== current) {
+    setCurrent(k);
+    syncTabs();
+  }
+}
+
+function bindView() {
+  $('vtoggle').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]');
+    if (b) setView(b.dataset.view);
+  });
+  tabButtons.forEach((b) => b.addEventListener('click', () => { if (view === 'list') jump(b.dataset.k); }));
+  let ticking = false;
+  addEventListener('scroll', () => {
+    if (ticking || view !== 'list') return;
+    ticking = true;
+    requestAnimationFrame(() => { ticking = false; spy(); });
+  }, { passive: true });
+  addEventListener('hashchange', () => setView(location.hash === '#list' ? 'list' : 'wafer'));
+}
+
 setText();
+buildList();
 bind();
+bindView();
 startIntro();
 runFab();
+/* start fetching the first wafer's images now, in parallel with three.js */
+if (view === 'wafer') WAFERS[current].dies.forEach((d) => fetchImage(dieSource(current, d)));
+setView(view, true);
