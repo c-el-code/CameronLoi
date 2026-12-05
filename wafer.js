@@ -2,13 +2,19 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const keys = Object.keys(WAFERS);
-const COLORS = { projects: 0x8cc4f5, experience: 0x8fdcae, skills: 0xb59cf0 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stage = document.getElementById('stage3d');
 const view = document.getElementById('view');
 const layer = document.getElementById('chips');
 const tabs = [...document.querySelectorAll('#tabs button[data-k]')];
 const lenses = [...document.querySelectorAll('.scope-btn')];
+
+/* tint lives in the wafer texture itself, so printed content keeps its true colours */
+const THEME = {
+  projects:   { lane: '#d8e9fb', die: '#a9caee', edge: '#86aedc' },
+  experience: { lane: '#d6f1e1', die: '#a6dabc', edge: '#82bf9b' },
+  skills:     { lane: '#e2d9f8', die: '#bca9ee', edge: '#9c88d8' }
+};
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c3d'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -31,34 +37,42 @@ const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), {
 });
 geo.translate(0, 0, -0.014);
 
-/* the wafer face is one 4096 canvas (2048 logical units). Die (8,8) is the centre.
-   Chip content is printed into the dies, so it is part of the wafer, not a layer on top. */
-const U = 1024, DW = 118, DH = 104, PX = 127, PY = 113;
-const cv = document.createElement('canvas');
-cv.width = cv.height = 4096;
-const g = cv.getContext('2d');
-const tex = new THREE.CanvasTexture(cv);
-tex.colorSpace = THREE.SRGBColorSpace;
-tex.anisotropy = 8;
-tex.repeat.set(0.5, 0.5);
-tex.offset.set(0.5, 0.5);
+/* One 3072 canvas per wafer, drawn once up front and uploaded to the GPU before first paint,
+   so switching wafers is a texture swap with no redraw or upload hitch. */
+const S = 3072, K = S / 2048;
+const U = 1024, DW = 121, DH = 107, PX = 127, PY = 113;
+const store = {};
+let g;
+keys.forEach((k) => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.repeat.set(0.5, 0.5);
+  tex.offset.set(0.5, 0.5);
+  store[k] = { cv, tex };
+});
 
-const imgs = {};
-function img(src) {
+const imgs = {}, waits = [];
+let ready = false;
+function loadImg(src) {
   if (!src) return null;
   if (!imgs[src]) {
     const im = new Image();
-    im.onload = () => draw();
-    im.onerror = () => { im.bad = true; };
+    waits.push(new Promise((res) => {
+      im.onload = () => { res(); if (ready) redrawAll(); };
+      im.onerror = () => { im.bad = true; res(); };
+    }));
     im.src = src;
     imgs[src] = im;
   }
-  return imgs[src].complete && !imgs[src].bad && imgs[src].naturalWidth ? imgs[src] : null;
+  const im = imgs[src];
+  return im.complete && !im.bad && im.naturalWidth ? im : null;
 }
-function iconImg(die) {
+function iconSrc(die) {
   const inner = (categoryHtml(die).match(/<svg viewBox="0 0 24 24">(.*)<\/svg>/) || [])[1] || '';
-  const src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1">${inner}</svg>`);
-  return img(src);
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1">${inner}</svg>`);
 }
 function cover(im, x, y, w, h) {
   const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / s, sh = h / s;
@@ -70,73 +84,72 @@ function contain(im, x, y, w, h) {
 }
 function label(text, x, y, color) {
   let size = 16;
-  g.font = `600 ${size}px "Instrument Sans", system-ui, sans-serif`;
-  while (g.measureText(text).width > DW - 12 && size > 7) g.font = `600 ${--size}px "Instrument Sans", system-ui, sans-serif`;
+  const f = () => `600 ${size}px "Instrument Sans", system-ui, sans-serif`;
+  g.font = f();
+  while (g.measureText(text).width > DW - 12 && size > 7) { size -= 0.5; g.font = f(); }
   g.fillStyle = color;
   g.textBaseline = 'alphabetic';
-  g.fillText(text, x + 6, y + DH - 8);
+  g.fillText(text, x + 6, y + DH - 9);
 }
 
-function draw() {
-  const k = key, live = new Map(WAFERS[k].dies.map((d) => [d.row + ',' + d.col, d]));
-  g.setTransform(2, 0, 0, 2, 0, 0);
-  g.fillStyle = '#c4c9d1';
+function drawKey(k) {
+  const th = THEME[k], live = new Map(WAFERS[k].dies.map((d) => [d.row + ',' + d.col, d]));
+  g = store[k].cv.getContext('2d');
+  g.setTransform(K, 0, 0, K, 0, 0);
+  g.fillStyle = th.lane;
   g.fillRect(0, 0, 2048, 2048);
+  const R = 1024 * 0.955, pos = (r, q) => [1024 + (q - 8) * PX - DW / 2, 1024 + (r - 8) * PY - DH / 2];
   g.save();
-  g.beginPath(); g.arc(1024, 1024, 1024 * 0.955, 0, Math.PI * 2); g.clip();
-  for (let r = 0; r < 17; r++) {
-    for (let q = 0; q < 17; q++) {
-      const x = 1024 + (q - 8) * PX - DW / 2, y = 1024 + (r - 8) * PY - DH / 2, die = live.get(r + ',' + q);
-      g.fillStyle = '#737a87';
-      g.fillRect(x, y, DW, DH);
-      if (!die) {
-        g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = 1;
-        for (let l = 8; l < DH; l += 8) { g.beginPath(); g.moveTo(x + 8, y + l); g.lineTo(x + DW - 8, y + l); g.stroke(); }
-        g.fillStyle = 'rgba(255,255,255,.14)';
-        g.fillRect(x + 6, y + 6, 14, 14); g.fillRect(x + DW - 20, y + DH - 20, 14, 14);
-        continue;
-      }
-      g.save(); g.beginPath(); g.rect(x, y, DW, DH); g.clip();
-      if (k === 'skills') {
-        g.fillStyle = '#2b303a'; g.fillRect(x, y, DW, DH);
-        const ic = iconImg(die);
-        if (ic) g.drawImage(ic, x + DW / 2 - 21, y + 14, 42, 42);
-        label(die.title, x, y, '#fff');
-      } else if (k === 'experience' && die.logo) {
-        g.fillStyle = '#f2f3f5'; g.fillRect(x, y, DW, DH);
-        const im = img(die.logo);
-        if (im) contain(im, x + 10, y + 8, DW - 20, DH - 38);
-        label(die.title, x, y, '#14171e');
-      } else {
-        const im = img(die.image);
-        if (im) {
-          cover(im, x, y, DW, DH);
-          const gr = g.createLinearGradient(0, y + DH * 0.55, 0, y + DH);
-          gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.65)');
-          g.fillStyle = gr; g.fillRect(x, y, DW, DH);
-          label(die.title, x, y, '#fff');
-        } else {
-          g.fillStyle = '#e9ebef'; g.fillRect(x, y, DW, DH);
-          label(die.title, x, y, '#14171e');
-        }
-      }
-      g.restore();
+  g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = th.die;
+  for (let r = 0; r < 17; r++) for (let q = 0; q < 17; q++) if (!live.has(r + ',' + q)) { const [x, y] = pos(r, q); g.fillRect(x, y, DW, DH); }
+  const sh = g.createLinearGradient(300, 200, 1750, 1850);
+  sh.addColorStop(0, 'rgba(255,255,255,.30)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(10,20,60,.14)');
+  g.fillStyle = sh; g.fillRect(0, 0, 2048, 2048);
+  live.forEach((die, id) => {
+    const [r, q] = id.split(',').map(Number), [x, y] = pos(r, q);
+    g.save(); g.beginPath(); g.rect(x, y, DW, DH); g.clip();
+    if (k === 'skills') {
+      g.fillStyle = '#20242c'; g.fillRect(x, y, DW, DH);
+      const ic = loadImg(iconSrc(die));
+      if (ic) g.drawImage(ic, x + DW / 2 - 22, y + 14, 44, 44);
+      label(die.title, x, y, '#ffffff');
+    } else if (k === 'experience') {
+      g.fillStyle = '#ffffff'; g.fillRect(x, y, DW, DH);
+      const im = loadImg(die.logo);
+      if (im) contain(im, x + 12, y + 10, DW - 24, DH - 40);
+      label(die.title, x, y, '#14171e');
+    } else {
+      g.fillStyle = '#e9ebef'; g.fillRect(x, y, DW, DH);
+      const im = loadImg(die.image);
+      if (im) {
+        cover(im, x, y, DW, DH);
+        const gr = g.createLinearGradient(0, y + DH * 0.5, 0, y + DH);
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.7)');
+        g.fillStyle = gr; g.fillRect(x, y, DW, DH);
+        label(die.title, x, y, '#ffffff');
+      } else label(die.title, x, y, '#14171e');
     }
-  }
+    g.restore();
+    g.strokeStyle = 'rgba(20,23,30,.3)'; g.lineWidth = 1;
+    g.strokeRect(x + 0.5, y + 0.5, DW - 1, DH - 1);
+  });
   g.restore();
-  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3;
-  g.beginPath(); g.arc(1024, 1024, 1024 * 0.955, 0, Math.PI * 2); g.stroke();
-  tex.needsUpdate = true;
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.stroke();
+  store[k].tex.needsUpdate = true;
 }
+function redrawAll() { keys.forEach(drawKey); }
 
-const mat = new THREE.MeshStandardMaterial({ map: tex, color: COLORS.projects, metalness: 0.3, roughness: 0.45, envMapIntensity: 1 });
+const face = new THREE.MeshStandardMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.72 });
+const side = new THREE.MeshStandardMaterial({ color: THEME[keys[0]].edge, metalness: 0.35, roughness: 0.35 });
 const holder = new THREE.Group();
-holder.add(new THREE.Mesh(geo, mat));
+holder.add(new THREE.Mesh(geo, [face, side]));
 scene.add(holder);
 
 /* transparent hit areas, one per die, pinned to the wafer face */
-const Z0 = 4.7, Z1 = Z0 / 4;
-let zoomed = false, zNow = Z0, key = keys[0], flip = null, pending = false;
+const Z0 = 4.7;
+let Z1 = Z0 / 4, zoomed = false, zNow = Z0, zk = 1, key = keys[0], flip = null, pending = false;
 function buildHits(k) {
   layer.innerHTML = '';
   WAFERS[k].dies.forEach((die) => {
@@ -149,16 +162,13 @@ function buildHits(k) {
     layer.appendChild(b);
   });
 }
-const target = new THREE.Color(COLORS.projects);
 function swap(k) {
   key = k;
   setCurrent(k);
-  target.set(COLORS[k]);
+  face.map = store[k].tex;
+  side.color.set(THEME[k].edge);
   buildHits(k);
-  draw();
 }
-swap(key);
-document.fonts.ready.then(draw);
 
 function start(k) {
   if (reduce) return swap(k);
@@ -171,19 +181,22 @@ function go(k) {
   if (!zoomed) return start(k);
   setZoom(false);
   pending = true;
-  setTimeout(() => { pending = false; start(k); }, reduce ? 0 : 650);
+  setTimeout(() => { pending = false; start(k); }, reduce ? 0 : 700);
 }
 function setZoom(on) {
   if (on === zoomed) return;
   zoomed = on;
+  Z1 = Z0 / (stage.clientWidth < 500 ? 4.8 : 4);
   stage.classList.toggle('zoomed', on);
   lenses.forEach((b) => {
     const a = (b.dataset.zoom === '1') === on;
     b.classList.toggle('on', a);
     b.setAttribute('aria-pressed', a);
   });
-  stage.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-  if (!reduce) view.animate([{ filter: 'blur(2px)' }, { filter: 'blur(0)' }], { duration: 800, easing: 'ease-out' });
+  if (on) {
+    const r = stage.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight - 10) stage.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
 }
 lenses.forEach((b) => b.addEventListener('click', () => setZoom(b.dataset.zoom === '1')));
 tabs.forEach((b) => b.addEventListener('click', () => go(b.dataset.k)));
@@ -218,8 +231,11 @@ function place() {
   }
 }
 
-const DUR = 950;
-renderer.setAnimationLoop((t) => {
+const DUR = 1000;
+let last = 0;
+function frame(t) {
+  const dt = Math.min((t - (last || t)) / 1000, 0.05);
+  last = t;
   let spin = 0;
   if (flip) {
     const p = Math.min((performance.now() - flip.t0) / DUR, 1);
@@ -228,14 +244,26 @@ renderer.setAnimationLoop((t) => {
     if (p >= 0.5 && !flip.swapped) { flip.swapped = true; swap(flip.to); }
     if (p >= 1) { flip = null; spin = 0; layer.classList.remove('hide'); }
   }
-  const k = zoomed ? 0.12 : 1;
-  cur.x += (aim.x - cur.x) * 0.06;
-  cur.y += (aim.y - cur.y) * 0.06;
-  zNow += ((zoomed ? Z1 : Z0) - zNow) * (reduce ? 1 : 0.1);
+  const ease = (n) => (reduce ? 1 : 1 - Math.exp(-dt * n));
+  cur.x += (aim.x - cur.x) * ease(5);
+  cur.y += (aim.y - cur.y) * ease(5);
+  zk += ((zoomed ? 0 : 1) - zk) * ease(8);
+  zNow += ((zoomed ? Z1 : Z0) - zNow) * ease(7);
   camera.position.z = zNow;
-  holder.rotation.y = (cur.x * 0.3 + (reduce ? 0 : Math.sin(t / 2600) * 0.05)) * k + spin;
-  holder.rotation.x = (-0.12 + cur.y * 0.2) * k;
-  mat.color.lerp(target, 0.1);
+  holder.rotation.y = (cur.x * 0.3 + (reduce ? 0 : Math.sin(t / 2600) * 0.05)) * zk + spin;
+  holder.rotation.x = (-0.12 + cur.y * 0.2) * zk;
   renderer.render(scene, camera);
   place();
-});
+}
+
+(async () => {
+  try { await Promise.race([document.fonts.load('600 16px "Instrument Sans"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+  redrawAll();
+  await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 3500))]);
+  redrawAll();
+  ready = true;
+  keys.forEach((k) => renderer.initTexture(store[k].tex));
+  swap(key);
+  renderer.setAnimationLoop(frame);
+  view.classList.add('ready');
+})();

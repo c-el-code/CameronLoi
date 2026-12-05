@@ -207,7 +207,7 @@ function richText(text) {
   return out.map((x) => (Array.isArray(x) ? x.join('') + '</ul>' : x)).join('');
 }
 
-function openProject(die) {
+async function openProject(die) {
   $('p-title').textContent = die.heading || die.title;
   const isSkill = current === 'skills';
   $('p-meta').textContent = [die.role || die.subtitle, isSkill ? '' : die.period].filter(Boolean).join(', ');
@@ -229,19 +229,18 @@ function openProject(die) {
   photo.hidden = !die.image;
   photo.classList.toggle('generated', !die.image);
   $('project').querySelector('.card-body').scrollTop = 0;
+  photo.innerHTML = '';
   if (die.image) {
-    photo.innerHTML = '';
     const img = new Image();
     img.alt = die.title;
     img.decoding = 'async';
-    img.src = die.image;
     img.onerror = () => {
       photo.classList.add('generated');
       photo.innerHTML = placeholderDie(die.row * 9 + die.col);
     };
+    img.src = die.image;
     photo.appendChild(img);
-  } else {
-    photo.innerHTML = '';
+    await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   }
   openOverlay('project');
 }
