@@ -123,6 +123,21 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
     dies: [
       {
         row: 7,
+        col: 7,
+        title: "Teledyne DALSA",
+        subtitle: "Internship",
+        role: "CMOS Sensor Characterization Intern",
+        period: "Jan 2026 - Present",
+        image: "",
+        logo: "",
+        what: "",
+        how: "",
+        why: "",
+        description: "",
+        tags: []
+      },
+      {
+        row: 7,
         col: 8,
         title: "C2MI",
         subtitle: "Internship",

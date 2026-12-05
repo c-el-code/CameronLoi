@@ -31,7 +31,7 @@ const FAB_STEPS = [
   ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650],
 ];
 const FAB_SLOW = 0.9;
-const FAB_REST_MS = 8000;
+const FAB_REST_MS = 12000;
 const FAB_LEAD_MS = 1800;
 const FAB_REPEAT_LEAD_MS = 300;
 const INTRO_WAFER_MS = 650;
@@ -207,7 +207,6 @@ function richText(text) {
   return out.map((x) => (Array.isArray(x) ? x.join('') + '</ul>' : x)).join('');
 }
 
-const KIND = { projects: 'Project', experience: 'Experience', skills: 'Skills' };
 let projectOrigin = null;
 let projectIndex = 0;
 let stepping = false;
@@ -229,7 +228,8 @@ async function fillProject(die) {
   $('project').dataset.k = current;
   $('p-count').innerHTML = `<span class="plabel">${esc(WAFERS[current].label)}</span><b>${pad2(projectIndex + 1)}</b> / ${pad2(dies.length)}`;
   $('p-title').textContent = die.heading || die.title;
-  $('p-meta').textContent = [KIND[current], isSkill ? '' : die.period].filter(Boolean).join(' · ');
+  $('p-meta').textContent = isSkill ? '' : die.period || '';
+  $('p-meta').hidden = !$('p-meta').textContent;
   const role = die.role || die.subtitle || '';
   $('p-role').textContent = role;
   $('p-role').hidden = !role;
