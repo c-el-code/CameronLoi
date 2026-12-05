@@ -58,7 +58,7 @@ const FAB_STEPS = [
   ['Bake', 450], ['Develop', 600], ['Etch', 700], ['Strip', 650],
 ];
 const FAB_SLOW = 0.9;
-const FAB_REST_MS = 12000;
+const FAB_REST_MS = 15000;
 const FAB_LEAD_MS = 1800;
 const FAB_REPEAT_LEAD_MS = 300;
 const INTRO_WAFER_MS = 650;

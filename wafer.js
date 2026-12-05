@@ -259,7 +259,7 @@ const aim = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
    touch: a horizontal drag spins it (touch-action keeps vertical swipes scrolling the page);
    otherwise it sways on its own and tilts a little as the page scrolls. */
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
-const DRAG_RANGE = 115; /* px of finger travel for full spin */
+const DRAG_RANGE = 125; /* px of finger travel for full spin */
 const drag = { id: null, x0: 0, a0: 0, moved: false };
 let scrollRel = 0;
 function readScroll() {
