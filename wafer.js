@@ -39,7 +39,7 @@ geo.translate(0, 0, -0.014);
 
 /* One 3072 canvas per wafer, drawn once up front and uploaded to the GPU before first paint,
    so switching wafers is a texture swap with no redraw or upload hitch. */
-const S = 3072, K = S / 2048;
+const S = innerWidth >= 900 ? 4096 : 3072, K = S / 2048;
 const U = 1024, DW = 121, DH = 107, PX = 127, PY = 113;
 const store = {};
 let g;
@@ -48,7 +48,7 @@ keys.forEach((k) => {
   cv.width = cv.height = S;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   tex.repeat.set(0.5, 0.5);
   tex.offset.set(0.5, 0.5);
   store[k] = { cv, tex };
@@ -95,6 +95,8 @@ function label(text, x, y, color) {
 function drawKey(k) {
   const th = THEME[k], live = new Map(WAFERS[k].dies.map((d) => [d.row + ',' + d.col, d]));
   g = store[k].cv.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
   g.setTransform(K, 0, 0, K, 0, 0);
   g.fillStyle = th.lane;
   g.fillRect(0, 0, 2048, 2048);
@@ -104,7 +106,7 @@ function drawKey(k) {
   g.fillStyle = th.die;
   for (let r = 0; r < 17; r++) for (let q = 0; q < 17; q++) if (!live.has(r + ',' + q)) { const [x, y] = pos(r, q); g.fillRect(x, y, DW, DH); }
   const sh = g.createLinearGradient(300, 200, 1750, 1850);
-  sh.addColorStop(0, 'rgba(255,255,255,.30)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(10,20,60,.14)');
+  sh.addColorStop(0, 'rgba(255,255,255,.18)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(10,20,60,.14)');
   g.fillStyle = sh; g.fillRect(0, 0, 2048, 2048);
   live.forEach((die, id) => {
     const [r, q] = id.split(',').map(Number), [x, y] = pos(r, q);
@@ -139,9 +141,37 @@ function drawKey(k) {
   g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.stroke();
   store[k].tex.needsUpdate = true;
 }
+function makeMask(k) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const m = c.getContext('2d');
+  m.fillStyle = '#fff'; m.fillRect(0, 0, 1024, 1024);
+  m.fillStyle = '#404040';
+  WAFERS[k].dies.forEach((d) => m.fillRect(512 + (d.col - 8) * PX / 2 - DW / 4, 512 + (d.row - 8) * PY / 2 - DH / 4, DW / 2, DH / 2));
+  store[k].mask = new THREE.CanvasTexture(c);
+}
+keys.forEach(makeMask);
 function redrawAll() { keys.forEach(drawKey); }
 
-const face = new THREE.MeshStandardMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.72 });
+/* Wafer shimmer: a faint thin-film colour drift plus one soft highlight band that sweeps as the wafer tilts.
+   A small mask keeps it mostly on bare silicon and light on the printed dies. */
+const uni = { uMask: { value: null }, uShift: { value: 0 }, uBand: { value: -0.28 } };
+const face = new THREE.MeshStandardMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.5, envMapIntensity: 0.72 });
+face.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, uni);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform sampler2D uMask; uniform float uShift; uniform float uBand;
+vec3 film(float t){ return 0.5 + 0.5 * cos(6.2831853 * (t + vec3(0.0, 0.33, 0.67))); }`)
+    .replace('#include <opaque_fragment>', `
+float m = texture2D(uMask, vMapUv).r;
+float ndv = abs(dot(normalize(vViewPosition), normal));
+float t = (1.0 - ndv) * 8.0 + vMapUv.x * 0.9 - vMapUv.y * 0.6 + uShift;
+outgoingLight = mix(outgoingLight, outgoingLight * (0.7 + 0.6 * film(t)), 0.22 * m);
+float d = dot(vMapUv - 0.5, normalize(vec2(0.8, 0.6)));
+outgoingLight += vec3(0.12 * m * exp(-pow((d - uBand) / 0.16, 2.0)));
+#include <opaque_fragment>`);
+};
 const side = new THREE.MeshStandardMaterial({ color: THEME[keys[0]].edge, metalness: 0.35, roughness: 0.35 });
 const holder = new THREE.Group();
 holder.add(new THREE.Mesh(geo, [face, side]));
@@ -157,7 +187,7 @@ function buildHits(k) {
     b.type = 'button';
     b.className = 'hit';
     b.setAttribute('aria-label', `Open ${die.title}`);
-    b.addEventListener('click', () => (zoomed ? openProject(die) : setZoom(true)));
+    b.addEventListener('click', () => (zoomed ? openProject(die, b) : setZoom(true)));
     b._die = die;
     layer.appendChild(b);
   });
@@ -166,6 +196,7 @@ function swap(k) {
   key = k;
   setCurrent(k);
   face.map = store[k].tex;
+  uni.uMask.value = store[k].mask;
   side.color.set(THEME[k].edge);
   buildHits(k);
 }
@@ -239,9 +270,12 @@ function frame(t) {
   let spin = 0;
   if (flip) {
     const p = Math.min((performance.now() - flip.t0) / DUR, 1);
-    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-    spin = flip.dir * Math.PI * e;
-    if (p >= 0.5 && !flip.swapped) { flip.swapped = true; swap(flip.to); }
+    if (p < 0.5) { const q = p * 2; spin = flip.dir * (Math.PI / 2) * q * q; }
+    else {
+      if (!flip.swapped) { flip.swapped = true; swap(flip.to); }
+      const r = (p - 0.5) * 2;
+      spin = flip.dir * (-Math.PI / 2 + (Math.PI / 2) * (1 - (1 - r) * (1 - r)));
+    }
     if (p >= 1) { flip = null; spin = 0; layer.classList.remove('hide'); }
   }
   const ease = (n) => (reduce ? 1 : 1 - Math.exp(-dt * n));
@@ -252,6 +286,8 @@ function frame(t) {
   camera.position.z = zNow;
   holder.rotation.y = (cur.x * 0.3 + (reduce ? 0 : Math.sin(t / 2600) * 0.05)) * zk + spin;
   holder.rotation.x = (-0.12 + cur.y * 0.2) * zk;
+  uni.uShift.value = holder.rotation.y * 1.8 + holder.rotation.x * 1.4;
+  uni.uBand.value = -0.28 + holder.rotation.y * 1.4 - holder.rotation.x * 0.6;
   renderer.render(scene, camera);
   place();
 }
@@ -262,7 +298,7 @@ function frame(t) {
   await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 3500))]);
   redrawAll();
   ready = true;
-  keys.forEach((k) => renderer.initTexture(store[k].tex));
+  keys.forEach((k) => { renderer.initTexture(store[k].tex); renderer.initTexture(store[k].mask); });
   swap(key);
   renderer.setAnimationLoop(frame);
   view.classList.add('ready');

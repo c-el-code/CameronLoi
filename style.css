@@ -432,3 +432,14 @@ html,body{font-family:'Instrument Sans',system-ui,sans-serif}
 .tags span:not(:last-child)::after{content:',';margin-right:6px}
 .btn-long{display:inline!important}.btn-short{display:none!important}
 @media (max-width:480px){.card .card-head .btn{padding:9px 12px;font-size:13px}}
+
+/* ---- v19 ---- */
+.scopebar{gap:18px 56px}
+.scope-group{flex-direction:column;align-items:center;gap:8px}
+.scope-title{width:auto;text-align:center}
+.wtabs{font-size:17px;gap:30px}
+.wtabs button{padding:5px 0}
+
+/* ---- v20: detail card grows out of the clicked die ---- */
+#project{transition:opacity .3s}
+#project .card{transform-origin:0 0;transition:none;will-change:transform}

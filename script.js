@@ -207,7 +207,8 @@ function richText(text) {
   return out.map((x) => (Array.isArray(x) ? x.join('') + '</ul>' : x)).join('');
 }
 
-async function openProject(die) {
+let projectOrigin = null;
+async function openProject(die, originEl) {
   $('p-title').textContent = die.heading || die.title;
   const isSkill = current === 'skills';
   $('p-meta').textContent = [die.role || die.subtitle, isSkill ? '' : die.period].filter(Boolean).join(', ');
@@ -242,7 +243,21 @@ async function openProject(die) {
     photo.appendChild(img);
     await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   }
+  projectOrigin = originEl || null;
   openOverlay('project');
+  if (projectOrigin && !noMotion()) morph($('project').querySelector('.card'), projectOrigin.getBoundingClientRect(), true);
+}
+
+const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* The detail card grows out of the die that was clicked and shrinks back into it on close. */
+function morph(card, rect, opening) {
+  const r = card.getBoundingClientRect();
+  const from = `translate(${rect.left - r.left}px, ${rect.top - r.top}px) scale(${rect.width / r.width}, ${rect.height / r.height})`;
+  const frames = opening
+    ? [{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1 }]
+    : [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: from, opacity: 0 }];
+  return card.animate(frames, { duration: opening ? 480 : 340, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
 }
 
 function openOverlay(id) {
@@ -254,7 +269,17 @@ function openOverlay(id) {
 }
 
 function closeOverlays() {
-  document.querySelectorAll('.overlay.open').forEach((el) => el.classList.remove('open'));
+  const proj = $('project');
+  const origin = projectOrigin;
+  projectOrigin = null;
+  const shrink = proj.classList.contains('open') && origin && origin.isConnected && !noMotion();
+  let anim = null;
+  if (shrink) anim = morph(proj.querySelector('.card'), origin.getBoundingClientRect(), false);
+  document.querySelectorAll('.overlay.open').forEach((el) => {
+    if (shrink && el === proj) el.style.transitionDuration = '.34s';
+    el.classList.remove('open');
+  });
+  if (anim) anim.finished.finally(() => { anim.cancel(); proj.style.transitionDuration = ''; });
   document.documentElement.classList.remove('lock');
   if (lastFocus) lastFocus.focus({ preventScroll: true });
 }
