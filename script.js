@@ -34,6 +34,7 @@ const FAB_SLOW = 0.9;
 const FAB_REPLAY_MS = 8000;
 const FAB_LEAD_MS = 1800;
 const FAB_REPEAT_LEAD_MS = 300;
+const FAB_RESET_MS = 450;
 const INTRO_WAFER_MS = 650;
 const FAB_TAIL_MS = 1500;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -141,10 +142,12 @@ async function runFab() {
     standby();
     steps.classList.add('show');
     await sleep(lead);
+    const playStart = performance.now();
     await playFab(hero, canSkip);
     await sleep(FAB_TAIL_MS);
     steps.classList.remove('show');
     busy = false;
+    return playStart;
   };
   const idle = (ms) => new Promise((resolve) => {
     wakeIdle = resolve;
@@ -155,12 +158,12 @@ async function runFab() {
   hero.addEventListener('click', () => {
     if (!busy && wakeIdle) wakeIdle();
   });
-  /* plays once, then replays every FAB_REPLAY_MS while the hero is on screen; a click replays now */
+  /* each reveal starts FAB_REPLAY_MS after the previous one began, while the hero is on screen; a click replays now */
+  const prep = FAB_RESET_MS + FAB_REPEAT_LEAD_MS;
   for (let first = true; ; first = false) {
-    const t0 = performance.now();
     if (!first) await resetFab(hero);
-    await run(first ? FAB_LEAD_MS : FAB_REPEAT_LEAD_MS, first);
-    await idle(Math.max(0, FAB_REPLAY_MS - (performance.now() - t0)));
+    const playStart = await run(first ? FAB_LEAD_MS : FAB_REPEAT_LEAD_MS, first);
+    await idle(Math.max(0, FAB_REPLAY_MS - (performance.now() - playStart) - prep));
     while (document.hidden || !heroInView) await sleep(300);
   }
 }

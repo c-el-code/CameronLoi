@@ -22,7 +22,7 @@ svg { display: block; }
 .brand img { width: 22px; height: 22px; object-fit: contain; }
 .brand b { font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: 1; }
 .nav { display: flex; align-items: center; gap: 28px; }
-.nav-links { display: flex; gap: 24px; font-size: 14px; font-weight: 500; }
+.nav-links { display: flex; gap: 24px; font-size: 16px; font-weight: 500; }
 .nav-links button { white-space: nowrap; }
 .nav-links .link { color: var(--muted); transition: color .2s; }
 .nav-links .link:hover { color: #000; }
@@ -39,11 +39,11 @@ svg { display: block; }
 @media (min-width: 768px) { .title { margin-bottom: 44px; } .title h1 { font-size: 52px; } .title h2 { font-size: 18px; } .title p { font-size: 15px; } }
 
 /* page intro: staggered fade-up, then the wafer. Only runs when html.intro is set (not for reduced motion) */
-.intro .rise { opacity: 0; }
-.intro.go .rise { animation: rise .8s cubic-bezier(.2, .7, .2, 1) calc(var(--i, 0) * 85ms) both; }
+.intro .rise, .intro .fab-text { opacity: 0; }
+.intro.go .rise, .intro.go .fab-text { animation: rise .8s cubic-bezier(.2, .7, .2, 1) calc(var(--i, 0) * 85ms) both; }
 .intro .header { opacity: 0; }
 .intro.go .header { animation: fade .7s ease both; }
-.intro:not(.go) .rise, .intro:not(.go) .header { animation: show 0s 5s forwards; }
+.intro:not(.go) .rise, .intro:not(.go) .fab-text, .intro:not(.go) .header { animation: show 0s 5s forwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes show { to { opacity: 1; } }
@@ -141,7 +141,7 @@ svg { display: block; }
 /* eyepiece ring and edge shading, shown at 5x */
 .eyepiece { position: absolute; inset: 0; z-index: 30; border-radius: 50%; pointer-events: none; opacity: 0; will-change: opacity; transition: opacity .5s ease .1s;
   background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, .22), transparent 40%);
-  box-shadow: inset 0 0 0 clamp(3px, .9cqw, 6px) #14171e, inset 0 0 0 clamp(4px, 1cqw, 7px) rgba(255, 255, 255, .14), inset 0 0 10cqw 2cqw rgba(5, 8, 15, .1); }
+  box-shadow: inset 0 0 0 clamp(3px, .9cqw, 6px) #14171e, inset 0 0 0 clamp(4px, 1cqw, 7px) rgba(255, 255, 255, .14), inset 0 0 10cqw 2cqw rgba(5, 8, 15, .12); }
 .stage3d.zoomed .eyepiece { opacity: 1; }
 
 /* modals */
@@ -184,15 +184,15 @@ html.lock { overflow: hidden; }
 @media (min-width: 640px) { .field .rich, .desc { font-size: 16px; } }
 
 .contact-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
-.contact-head h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1; }
+.contact-head h3 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1; }
 .contact-list { display: flex; flex-direction: column; gap: 12px; padding: 16px 0; }
 .contact-row { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; padding: 14px; background: #fafafa; border: 1px solid var(--line); border-radius: var(--radius); transition: all .2s; }
 .contact-row:hover { background: #f4f4f5; border-color: rgba(0, 0, 0, .3); }
 .contact-main { display: flex; align-items: center; gap: 12px; }
 .contact-icon { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); font-size: 12px; font-weight: 700; letter-spacing: -.05em; }
 .contact-icon.in { background: #0a66c2; border-color: #0a66c2; color: #fff; }
-.contact-label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
-.contact-value { display: block; font-size: 14px; font-weight: 600; }
+.contact-label { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
+.contact-value { display: block; font-size: 16px; font-weight: 600; }
 .contact-row:hover .contact-value { text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
