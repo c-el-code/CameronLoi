@@ -283,8 +283,10 @@ addEventListener('pointermove', (e) => {
 const endDrag = (e) => { if (e.pointerId === drag.id) { drag.id = null; setTimeout(() => { drag.moved = false; }, 60); } };
 addEventListener('pointerup', endDrag);
 addEventListener('pointercancel', endDrag);
+let rw = 0, rh = 0;
 new ResizeObserver(() => {
-  if (!stage.clientWidth) return;
+  if (!stage.clientWidth || (stage.clientWidth === rw && stage.clientHeight === rh)) return;
+  rw = stage.clientWidth; rh = stage.clientHeight;
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
   camera.aspect = stage.clientWidth / stage.clientHeight;
   camera.updateProjectionMatrix();

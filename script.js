@@ -199,9 +199,6 @@ function setText() {
   $('hero-summary').textContent = SITE.summary;
   const photo = $('hero-photo');
   if (photo.getAttribute('src') !== SITE.photo) photo.src = SITE.photo;
-  $('footer-note').textContent = `\u00a9 ${new Date().getFullYear()} ${SITE.name}`;
-  $('footer-email').href = `mailto:${SITE.email}`;
-  $('footer-linkedin').href = SITE.linkedin;
   $('email-value').textContent = SITE.email;
   $('linkedin-value').textContent = SITE.linkedin.replace(/^https?:\/\//, '');
   $('linkedin-row').href = SITE.linkedin;
@@ -431,7 +428,6 @@ function setCurrent(k) { current = k; }
 /* ---------- list view ---------- */
 function glanceHTML() {
   const rows = (SITE.glance || []).map((r) => `<div class="grow"><dt>${esc(r.label)}</dt><dd>${richText(r.value)}</dd></div>`);
-  rows.push(`<div class="grow"><dt>Contact</dt><dd><p><a href="mailto:${esc(SITE.email)}">${esc(SITE.email)}</a></p><p><a href="${esc(SITE.linkedin)}" target="_blank" rel="noopener noreferrer">${esc(SITE.linkedin.replace(/^https?:\/\//, ''))}</a></p></dd></div>`);
   return `<section class="lsec" aria-labelledby="l-glance"><h2 id="l-glance">At a glance</h2><dl class="grid-dl">${rows.join('')}</dl></section>`;
 }
 
@@ -476,7 +472,7 @@ const headerBottom = () => document.querySelector('.header').getBoundingClientRe
 function loadWafer() {
   if (waferLoaded) return;
   waferLoaded = true;
-  import('./wafer.js?v=26').catch(() => { waferLoaded = false; });
+  import('./wafer.js?v=27').catch((err) => { waferLoaded = false; console.error('wafer failed to load', err); });
 }
 
 function syncTabs() {

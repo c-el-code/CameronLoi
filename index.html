@@ -26,13 +26,16 @@
   if (location.hash === '#list') v = 'list'; else if (location.hash === '#wafer') v = 'wafer';
   d.dataset.view = v;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('fab-run', 'intro');
-  if (v === 'wafer') ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js', 'wafer.js?v=26'].forEach(function (href) {
-    var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l);
-  });
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>
+/* after the import map, so the bare 'three' specifier resolves while these preload */
+if (document.documentElement.dataset.view === 'wafer') ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js'].forEach(function (href) {
+  var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l);
+});
+</script>
 </head>
 <body>
 
@@ -87,15 +90,6 @@
   <noscript><p class="noscript">This portfolio needs JavaScript. Email camerondotel@gmail.com or find Cameron on LinkedIn at linkedin.com/in/cameron-loi.</p></noscript>
 </main>
 
-<footer class="footer">
-  <div class="footer-inner">
-    <p id="footer-note"></p>
-    <nav class="footer-links" aria-label="Contact">
-      <a id="footer-email" href="#">Email</a>
-      <a id="footer-linkedin" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-    </nav>
-  </div>
-</footer>
 
 <div class="overlay" id="project" role="dialog" aria-modal="true" aria-labelledby="p-title">
   <div class="card card-project">
@@ -155,6 +149,6 @@
 </div>
 
 <script src="data.js?v=15"></script>
-<script src="script.js?v=26"></script>
+<script src="script.js?v=27"></script>
 </body>
 </html>
