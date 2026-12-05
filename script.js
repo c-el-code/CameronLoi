@@ -1,4 +1,5 @@
 const $ = (id) => document.getElementById(id);
+const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keys = Object.keys(WAFERS);
 let current = keys[0];
 let lastFocus = null;
@@ -31,7 +32,7 @@ const FAB_STEPS = [
 ];
 const FAB_SLOW = 0.9;
 const FAB_REPLAY_MS = 8000;
-const FAB_LEAD_MS = 900;
+const FAB_LEAD_MS = 1800;
 const FAB_REPEAT_LEAD_MS = 300;
 const INTRO_WAFER_MS = 650;
 const FAB_TAIL_MS = 1500;

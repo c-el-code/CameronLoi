@@ -11,9 +11,9 @@ const lenses = [...document.querySelectorAll('.scope-btn')];
 
 /* per-wafer colours, baked into each texture */
 const THEME = {
-  projects:   { rim: '#bcd5f1', lane: '#d8e9fb', die: '#a9caee', edge: '#86aedc' },
-  experience: { rim: '#7fbf9d', lane: '#a3d2b6', die: '#45a070', edge: '#2d7f56' },
-  skills:     { rim: '#a592e3', lane: '#c2b3ee', die: '#876ad4', edge: '#6c50bb' }
+  projects:   { rim: '#bcd5f1', lane: '#d8e9fb', die: '#a9caee', edge: '#86aedc', film: 0.22, glint: 0 },
+  experience: { rim: '#7fbf9d', lane: '#a3d2b6', die: '#45a070', edge: '#2d7f56', film: 0.42, glint: 0.06 },
+  skills:     { rim: '#a592e3', lane: '#c2b3ee', die: '#876ad4', edge: '#6c50bb', film: 0.42, glint: 0.06 }
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c3d'), antialias: true, alpha: true });
@@ -158,19 +158,20 @@ function redrawAll() { keys.forEach(drawKey); }
 
 /* shimmer: faint thin-film colour drift and a highlight band that follows tilt.
    The mask keeps it mostly on bare silicon and off the printed dies. */
-const uni = { uMask: { value: null }, uShift: { value: 0 }, uBand: { value: -0.28 } };
+const uni = { uMask: { value: null }, uShift: { value: 0 }, uBand: { value: -0.28 }, uFilm: { value: 0.22 }, uGlint: { value: 0 } };
 const face = new THREE.MeshPhysicalMaterial({ map: store[keys[0]].tex, metalness: 0.1, roughness: 0.42, clearcoat: 0.1, clearcoatRoughness: 0.35, envMapIntensity: 0.72 });
 face.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, uni);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-uniform sampler2D uMask; uniform float uShift; uniform float uBand;
+uniform sampler2D uMask; uniform float uShift; uniform float uBand; uniform float uFilm; uniform float uGlint;
 vec3 film(float t){ return 0.5 + 0.5 * cos(6.2831853 * (t + vec3(0.0, 0.33, 0.67))); }`)
     .replace('#include <opaque_fragment>', `
 float m = texture2D(uMask, vMapUv).r;
 float ndv = abs(dot(normalize(vViewPosition), normal));
 float t = (1.0 - ndv) * 8.0 + vMapUv.x * 0.9 - vMapUv.y * 0.6 + uShift;
-outgoingLight = mix(outgoingLight, outgoingLight * (0.7 + 0.6 * film(t)), 0.22 * m);
+outgoingLight = mix(outgoingLight, outgoingLight * (0.7 + 0.6 * film(t)), uFilm * m);
+outgoingLight += (film(t) - 0.5) * uGlint * m;
 float d = dot(vMapUv - 0.5, normalize(vec2(0.8, 0.6)));
 outgoingLight += vec3(0.09 * m * exp(-pow((d - uBand) / 0.16, 2.0)));
 #include <opaque_fragment>`);
@@ -200,6 +201,8 @@ function swap(k) {
   setCurrent(k);
   face.map = store[k].tex;
   uni.uMask.value = store[k].mask;
+  uni.uFilm.value = THEME[k].film;
+  uni.uGlint.value = THEME[k].glint;
   side.color.set(THEME[k].edge);
   buildHits(k);
 }
@@ -220,7 +223,7 @@ function go(k) {
 function setZoom(on) {
   if (on === zoomed) return;
   zoomed = on;
-  Z1 = (stage.clientWidth < 500 ? 0.5 : 0.66) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  Z1 = 0.66 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   stage.classList.toggle('zoomed', on);
   lenses.forEach((b) => {
     const a = (b.dataset.zoom === '1') === on;
@@ -266,8 +269,8 @@ function place() {
 }
 
 const DUR = 1000;
-const ENV_BASE = 0.72;     /* env reflection strength at rest */
-const ENV_ZOOM_LIFT = 0.1; /* extra strength at 5x */
+const ENV_BASE = 0.8;      /* env reflection strength at rest */
+const ENV_ZOOM_LIFT = 0.2; /* extra strength at 5x */
 const ENV_TILT_DIM = 0.8;  /* strength removed per radian of upward tilt, raise if it still blows out */
 let last = 0;
 function frame(t) {
