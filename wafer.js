@@ -137,16 +137,8 @@ function drawKey(k) {
     g.save(); g.beginPath(); g.rect(x, y, DW, DH); g.clip();
     if (k === 'skills') {
       g.fillStyle = '#20242c'; g.fillRect(x, y, DW, DH);
-      g.fillStyle = th.rim; g.fillRect(x, y, DW, 2);
-      g.font = '500 10px "Instrument Sans", system-ui, sans-serif';
-      g.fillStyle = 'rgba(255,255,255,.5)';
-      g.textBaseline = 'alphabetic';
-      g.fillText(pad2(WAFERS.skills.dies.indexOf(die) + 1), x + 8, y + 19);
-      g.font = '600 46px "Instrument Sans", system-ui, sans-serif';
-      g.fillStyle = '#ffffff';
-      g.textAlign = 'center';
-      g.fillText(skillSymbol(die), x + DW / 2, y + 68);
-      g.textAlign = 'left';
+      const ic = loadImg(iconSrc(die));
+      if (ic) g.drawImage(ic, x + DW / 2 - 22, y + 14, 44, 44);
       label(die.title, x, y, '#ffffff');
     } else if (k === 'experience') {
       g.fillStyle = '#ffffff'; g.fillRect(x, y, DW, DH);
@@ -248,10 +240,15 @@ function prepare(k) {
 }
 
 function start(k) {
-  prepare(k);
   if (reduce) { prepare(k).then(() => swap(k)); return; }
-  layer.classList.add('hide');
-  flip = { t0: performance.now(), dir: keys.indexOf(k) > keys.indexOf(key) ? 1 : -1, to: k, swapped: false };
+  const begin = () => {
+    pending = false;
+    layer.classList.add('hide');
+    flip = { t0: performance.now(), dir: keys.indexOf(k) > keys.indexOf(key) ? 1 : -1, to: k, swapped: false };
+  };
+  if (isReady(k)) return begin();
+  pending = true; /* normally already ready; if not, wait for it before animating rather than freezing mid-flip */
+  prepare(k).then(begin);
 }
 function go(k) {
   if (k === key || flip || pending) return;
@@ -355,11 +352,8 @@ function frame(t) {
   let spin = 0;
   if (flip) {
     const now = performance.now();
-    let p = Math.min((now - flip.t0) / DUR, 1);
-    if (p >= 0.5 && !flip.swapped) {
-      if (isReady(flip.to)) { flip.swapped = true; swap(flip.to); }
-      else { flip.t0 = now - DUR * 0.4999; p = 0.4999; } /* hold edge-on until the next wafer is uploaded */
-    }
+    const p = Math.min((now - flip.t0) / DUR, 1);
+    if (p >= 0.5 && !flip.swapped) { flip.swapped = true; swap(flip.to); }
     if (p < 0.5) { const q = p * 2; spin = flip.dir * (Math.PI / 2) * q * q; }
     else {
       const r = (p - 0.5) * 2;
@@ -407,13 +401,9 @@ root.addEventListener('viewchange', () => {
 });
 
 const whenIdle = () => new Promise((r) => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 250)));
-/* after the reveal, prepare the other wafers one at a time while the browser is idle, so a flip never waits */
+/* right after the reveal, prepare the other wafers one at a time (a painted frame between steps), so a flip never waits */
 async function warm() {
-  await sleep(coarse ? 1500 : 600);
-  for (const k of keys) {
-    await whenIdle();
-    await prepare(k);
-  }
+  for (const k of keys) await prepare(k);
 }
 
 /* boot runs as separate steps with a painted frame between them, so no single task blocks the page animations */
@@ -432,10 +422,10 @@ async function warm() {
   swap(key);
   booted = true;
   sync();
+  warm(); /* the other wafers are prepared while the intro finishes */
   await introWafer;
   onResize();
   readScroll();
   view.classList.add('ready');
   stage.classList.add('live');
-  warm();
 })();
