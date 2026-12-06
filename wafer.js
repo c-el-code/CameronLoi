@@ -26,7 +26,15 @@ renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
 camera.position.set(0, 0, 4.2);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
+function setupEnvironment() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.03).texture;
+  room.dispose();
+  pmrem.dispose();
+}
+/* a painted frame between heavy steps, so the page animations keep moving */
+const nextFrame = () => new Promise((r) => (document.hidden ? setTimeout(r, 50) : requestAnimationFrame(() => setTimeout(r, 0))));
 
 /* wafer outline: unit circle with a V notch at the bottom */
 const pts = [];
@@ -42,7 +50,7 @@ const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), {
 geo.translate(0, 0, -0.014);
 
 /* one canvas texture per wafer. Each is created and painted on demand: the selected wafer first, the others while idle. */
-const S = Math.min(innerWidth >= 900 ? 4096 : 3072, renderer.capabilities.maxTextureSize), K = S / 2048;
+const S = Math.min(renderer.capabilities.maxTextureSize, 4096, Math.max(2048, Math.ceil(((stage.clientWidth || 640) * Math.min(devicePixelRatio, 2) / 0.33 * 0.9) / 256) * 256)), K = S / 2048;
 const U = 1024, DW = 121, DH = 107, PX = 127, PY = 113;
 const store = {};
 let g;
@@ -61,7 +69,7 @@ function ensure(k) {
   m.fillStyle = '#fff'; m.fillRect(0, 0, 1024, 1024);
   m.fillStyle = '#404040';
   WAFERS[k].dies.forEach((d) => m.fillRect(512 + (d.col - 8) * PX / 2 - DW / 4, 512 + (d.row - 8) * PY / 2 - DH / 4, DW / 2, DH / 2));
-  return (store[k] = { cv, tex, mask: new THREE.CanvasTexture(mc), drawn: false });
+  return (store[k] = { cv, tex, mask: new THREE.CanvasTexture(mc), drawn: false, ready: false, prep: null });
 }
 
 /* images load per wafer. Late arrivals repaint that wafer once, after a short pause so a burst costs one upload. */
@@ -109,9 +117,10 @@ function drawKey(k) {
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.setTransform(K, 0, 0, K, 0, 0);
-  g.fillStyle = th.rim;
-  g.fillRect(0, 0, 2048, 2048);
-  const R = 1024 * 0.955, pos = (r, q) => [1024 + (q - 8) * PX - DW / 2, 1024 + (r - 8) * PY - DH / 2];
+  const R = 1024 * 0.955;
+  g.fillStyle = th.rim; /* only the ring outside the wafer face is painted (overlapping the face by 1.5px, no seam) */
+  g.beginPath(); g.rect(0, 0, 2048, 2048); g.arc(1024, 1024, R - 1.5, 0, Math.PI * 2); g.fill('evenodd');
+  const  pos = (r, q) => [1024 + (q - 8) * PX - DW / 2, 1024 + (r - 8) * PY - DH / 2];
   g.save();
   g.beginPath(); g.arc(1024, 1024, R, 0, Math.PI * 2); g.clip();
   g.fillStyle = th.lane; g.fillRect(0, 0, 2048, 2048);
@@ -128,8 +137,16 @@ function drawKey(k) {
     g.save(); g.beginPath(); g.rect(x, y, DW, DH); g.clip();
     if (k === 'skills') {
       g.fillStyle = '#20242c'; g.fillRect(x, y, DW, DH);
-      const ic = loadImg(iconSrc(die));
-      if (ic) g.drawImage(ic, x + DW / 2 - 22, y + 14, 44, 44);
+      g.fillStyle = th.rim; g.fillRect(x, y, DW, 2);
+      g.font = '500 10px "Instrument Sans", system-ui, sans-serif';
+      g.fillStyle = 'rgba(255,255,255,.5)';
+      g.textBaseline = 'alphabetic';
+      g.fillText(pad2(WAFERS.skills.dies.indexOf(die) + 1), x + 8, y + 19);
+      g.font = '600 46px "Instrument Sans", system-ui, sans-serif';
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.fillText(skillSymbol(die), x + DW / 2, y + 68);
+      g.textAlign = 'left';
       label(die.title, x, y, '#ffffff');
     } else if (k === 'experience') {
       g.fillStyle = '#ffffff'; g.fillRect(x, y, DW, DH);
@@ -211,10 +228,28 @@ function swap(k) {
   buildHits(k);
 }
 
+/* a wafer is ready once it is painted and uploaded to the GPU, so swapping to it costs almost nothing */
+const isReady = (k) => !!(store[k] && store[k].ready);
+function prepare(k) {
+  const s = ensure(k);
+  if (!s.prep) {
+    s.prep = (async () => {
+      try {
+        await Promise.race([loadKey(k), sleep(2500)]);
+        await nextFrame();
+        if (!s.drawn) drawKey(k);
+        await nextFrame();
+        renderer.initTexture(s.tex);
+        renderer.initTexture(s.mask);
+      } finally { s.ready = true; }
+    })();
+  }
+  return s.prep;
+}
+
 function start(k) {
-  ensure(k);
-  loadKey(k);
-  if (reduce) return swap(k);
+  prepare(k);
+  if (reduce) { prepare(k).then(() => swap(k)); return; }
   layer.classList.add('hide');
   flip = { t0: performance.now(), dir: keys.indexOf(k) > keys.indexOf(key) ? 1 : -1, to: k, swapped: false };
 }
@@ -259,13 +294,12 @@ const aim = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
    touch: a horizontal drag spins it (touch-action keeps vertical swipes scrolling the page);
    otherwise it sways on its own and tilts a little as the page scrolls. */
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
-const DRAG_RANGE = 125; /* px of finger travel for full spin */
+const DRAG_RANGE = 130; /* px of finger travel for full spin */
 const drag = { id: null, x0: 0, a0: 0, moved: false };
 let scrollRel = 0;
-function readScroll() {
-  const r = stage.getBoundingClientRect();
-  scrollRel = (r.top + r.height / 2 - innerHeight / 2) / innerHeight;
-}
+let rw = 0, rh = 0, stageTop = 0;
+function measure() { stageTop = stage.getBoundingClientRect().top + scrollY; }
+function readScroll() { scrollRel = (stageTop + rh / 2 - scrollY - innerHeight / 2) / innerHeight; }
 stage.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') return;
   drag.id = e.pointerId; drag.x0 = e.clientX; drag.a0 = aim.x; drag.moved = false;
@@ -283,18 +317,23 @@ addEventListener('pointermove', (e) => {
 const endDrag = (e) => { if (e.pointerId === drag.id) { drag.id = null; setTimeout(() => { drag.moved = false; }, 60); } };
 addEventListener('pointerup', endDrag);
 addEventListener('pointercancel', endDrag);
-let rw = 0, rh = 0;
-new ResizeObserver(() => {
-  if (!stage.clientWidth || (stage.clientWidth === rw && stage.clientHeight === rh)) return;
+const onResize = () => {
+  if (!stage.clientWidth) return;
+  measure();
+  if (stage.clientWidth === rw && stage.clientHeight === rh) return;
   rw = stage.clientWidth; rh = stage.clientHeight;
-  renderer.setSize(stage.clientWidth, stage.clientHeight, false);
-  camera.aspect = stage.clientWidth / stage.clientHeight;
+  renderer.setSize(rw, rh, false);
+  camera.aspect = rw / rh;
   camera.updateProjectionMatrix();
-}).observe(stage);
+};
+/* the page column is observed too, so a late font or image above the wafer re-measures its position */
+const ro = new ResizeObserver(onResize);
+ro.observe(stage);
+ro.observe(document.querySelector('.main'));
 
 const v = new THREE.Vector3();
 function place() {
-  const W = stage.clientWidth, H = stage.clientHeight;
+  const W = rw, H = rh;
   const ppu = H / (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   const sx = Math.max(Math.cos(holder.rotation.y), 0.2), sy = Math.max(Math.cos(holder.rotation.x), 0.2);
   const s = ((DW / U) * ppu) / 100;
@@ -315,10 +354,14 @@ function frame(t) {
   last = t;
   let spin = 0;
   if (flip) {
-    const p = Math.min((performance.now() - flip.t0) / DUR, 1);
+    const now = performance.now();
+    let p = Math.min((now - flip.t0) / DUR, 1);
+    if (p >= 0.5 && !flip.swapped) {
+      if (isReady(flip.to)) { flip.swapped = true; swap(flip.to); }
+      else { flip.t0 = now - DUR * 0.4999; p = 0.4999; } /* hold edge-on until the next wafer is uploaded */
+    }
     if (p < 0.5) { const q = p * 2; spin = flip.dir * (Math.PI / 2) * q * q; }
     else {
-      if (!flip.swapped) { flip.swapped = true; swap(flip.to); }
       const r = (p - 0.5) * 2;
       spin = flip.dir * (-Math.PI / 2 + (Math.PI / 2) * (1 - (1 - r) * (1 - r)));
     }
@@ -350,50 +393,47 @@ function frame(t) {
 /* render only while the wafer can be seen: not in list view, not scrolled away, not in a background tab */
 let inView = true, booted = false, running = false;
 function sync() {
-  const run = booted && inView && !document.hidden && !listMode();
+  const run = booted && inView && !document.hidden && !listMode() && !root.classList.contains('lock');
   if (run === running) return;
   running = run;
   if (run) { last = 0; renderer.setAnimationLoop(frame); } else renderer.setAnimationLoop(null);
 }
 new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: '120px 0px' }).observe(stage);
 document.addEventListener('visibilitychange', sync);
+new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['class'] });
 root.addEventListener('viewchange', () => {
   sync();
   if (!listMode() && current !== key) go(current);
 });
 
-const whenIdle = () => new Promise((r) => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 250)));
-/* after the first reveal, prepare the other wafers one step at a time while the browser is idle */
+const whenIdle = () => new Promise((r) => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 250)));
+/* after the reveal, prepare the other wafers one at a time while the browser is idle, so a flip never waits */
 async function warm() {
+  await sleep(coarse ? 1500 : 600);
   for (const k of keys) {
-    const s = ensure(k);
-    if (!s.drawn) {
-      await whenIdle();
-      await Promise.race([loadKey(k), sleep(2500)]);
-      await whenIdle();
-      if (!s.drawn) drawKey(k);
-    }
     await whenIdle();
-    renderer.initTexture(s.tex);
-    renderer.initTexture(s.mask);
+    await prepare(k);
   }
 }
 
+/* boot runs as separate steps with a painted frame between them, so no single task blocks the page animations */
 (async () => {
   const FONT = '600 16px "Instrument Sans"';
   let fontOk = false;
   try { await Promise.race([document.fonts.load(FONT).then(() => (fontOk = true)), sleep(1500)]); } catch (e) {}
   if (!fontOk) document.fonts.load(FONT).then(() => keys.forEach(queueRedraw)).catch(() => {});
-  /* only the visible wafer gates the reveal, and only briefly: slower images repaint in later */
   ensure(key);
   await Promise.race([loadKey(key), sleep(1800)]);
-  drawKey(key);
-  renderer.initTexture(store[key].tex);
-  renderer.initTexture(store[key].mask);
+  await nextFrame();
+  setupEnvironment();
+  await prepare(key);
+  await nextFrame();
+  try { await renderer.compileAsync(scene, camera); } catch (e) {}
   swap(key);
   booted = true;
   sync();
   await introWafer;
+  onResize();
   readScroll();
   view.classList.add('ready');
   stage.classList.add('live');

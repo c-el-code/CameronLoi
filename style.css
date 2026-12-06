@@ -39,6 +39,10 @@ svg { display: block; }
 .nav-links .link { color: var(--muted); transition: color .2s; }
 .nav-links .link:hover { color: var(--ink); }
 
+@media (hover: none) {
+  .header { background: rgba(255, 255, 255, .97); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 /* page column and hero */
 .main { flex: 1; width: 100%; max-width: var(--page); margin: 0 auto; padding: var(--s7) var(--gutter) var(--s8); overflow-x: clip; }
 .title { display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: 0 auto var(--s6); text-align: center; }
@@ -215,8 +219,9 @@ html.lock { overflow: hidden; }
 .photo .plogo { position: absolute; left: 10px; bottom: 10px; width: auto; max-width: 110px; height: 40px; padding: 6px 9px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
 .photo.generated { aspect-ratio: 16 / 9; background: #d9dce0; }
 .photo.generated svg { display: block; width: 100%; height: 100%; }
-.photo.glyph { aspect-ratio: 4 / 3; display: grid; place-items: center; }
-.photo.glyph svg { width: 34%; height: auto; fill: none; stroke: var(--accent); stroke-width: .7; stroke-linecap: butt; stroke-linejoin: miter; }
+.photo.symbol { aspect-ratio: 4 / 3; display: grid; place-items: center; background: #20242c; border-color: #20242c; border-top: 3px solid var(--accent); }
+.photo.symbol .symnum { position: absolute; top: 14px; left: 16px; font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, .5); font-variant-numeric: tabular-nums; }
+.photo.symbol .sym { font-size: clamp(64px, 11vw, 104px); font-weight: 600; letter-spacing: -.03em; line-height: 1; color: #fff; }
 .ptext { padding: 34px 40px 44px; min-width: 0; }
 .eyebrow { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--accent); }
 .ptext h2 { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -.025em; line-height: 1.12; }
@@ -245,7 +250,7 @@ html.lock { overflow: hidden; }
   .pgrid { grid-template-columns: minmax(0, 1fr); }
   .pmedia { padding: 16px; border-right: 0; border-bottom: 1px solid var(--line-soft); }
   .pmedia-in { position: static; }
-  .photo.glyph { aspect-ratio: 16 / 9; }
+  .photo.symbol { aspect-ratio: 16 / 9; }
   .ptext { padding: 24px 20px 32px; }
   .ptext h2 { font-size: 26px; }
   .pbar { padding-left: 16px; }
@@ -324,3 +329,4 @@ html.lock { overflow: hidden; }
   .title { margin-bottom: var(--s5); }
   .entry, .grow { break-inside: avoid; }
 }
+@media (hover: none) { .overlay { background: rgba(14, 16, 22, .55); -webkit-backdrop-filter: none; backdrop-filter: none; } }

@@ -5,37 +5,30 @@ let current = keys[0];
 let lastFocus = null;
 
 
-const CATEGORY_ICONS = {
-  'Languages': '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>',
-  'Software & Tools': '<path d="M4 20V4l16 16z"/><path d="M4 12h4M4 16h6"/>',
-  'Circuits': '<path d="M3 6h6v6h6v6h6"/><circle cx="3" cy="6" r="1.2"/><circle cx="21" cy="18" r="1.2"/>',
-  'Semiconductor': '<path d="M3 20h18v-4H3z"/><path d="M6 16v-3h4v3M14 16v-3h4v3M9 13V9h6v4"/>',
-  'Microfabrication': '<path d="M3 20h18M3 16h18M3 12h18"/><path d="M6 12V8h12v4M9 8V4h6v4"/>',
-  'Characterization': '<path d="M2 20h20"/><path d="M2 18h6l2-1 1.5-12L13 17l3 1 1-5 1 5h4"/>',
-  'Materials': '<path d="M3 3v18h18"/><path d="M3 21l6-12c2-3 5-3 7-2l4 5"/>',
-  'Machining': '<path d="M4 4h16v4H4v4h16v4H4v4h16"/>'
-};
-const DEFAULT_ICON = '<rect x="5" y="5" width="14" height="14"/>';
-const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z&]+/g, ' ').trim();
-
-function categoryPath(die) {
-  const names = Object.keys(CATEGORY_ICONS);
-  const wants = [die.icon, die.title, die.heading, die.subtitle].map(normKey).filter(Boolean);
-  let key = names.find((k) => wants.includes(normKey(k)));
-  if (!key) key = names.find((k) => wants.some((w) => w.includes(normKey(k))));
-  return key ? CATEGORY_ICONS[key] : DEFAULT_ICON;
-}
-
-function iconSrc(die) {
-  const inner = categoryPath(die);
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.1">${inner}</svg>`);
+/* skills are marked like elements: a number and a two-letter symbol from the title (override with die.symbol) */
+const symbolCache = new Map();
+function skillSymbol(die) {
+  if (!symbolCache.size) {
+    const dies = (WAFERS.skills && WAFERS.skills.dies) || [];
+    const used = new Set(dies.filter((d) => d.symbol).map((d) => String(d.symbol)));
+    dies.forEach((d) => {
+      if (d.symbol) return symbolCache.set(d, String(d.symbol));
+      const L = String(d.title || '?').replace(/[^A-Za-z]/g, '') || '?';
+      const head = L[0].toUpperCase();
+      let sym = head + (L[1] || '').toLowerCase();
+      for (let n = 2; used.has(sym) && n < L.length; n++) sym = head + L[n].toLowerCase();
+      used.add(sym);
+      symbolCache.set(d, sym);
+    });
+  }
+  return symbolCache.get(die) || '?';
 }
 
 /* what each wafer paints on its dies */
 function dieSource(k, die) {
   if (k === 'projects') return die.image;
   if (k === 'experience') return die.logo;
-  return iconSrc(die);
+  return null;
 }
 
 /* one shared image cache: starts fetching early, decodes off the main thread, resolves null on failure */
@@ -65,6 +58,8 @@ const INTRO_WAFER_MS = 650;
 const FAB_TAIL_MS = 1500;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let heroInView = true;
+let fabFirstDone;
+const fabFirst = new Promise((r) => (fabFirstDone = r));
 
 /* page intro: html.intro is set in the head; startIntro adds html.go once fonts are ready */
 const introOn = document.documentElement.classList.contains('intro');
@@ -157,7 +152,7 @@ async function resetFab(hero) {
 
 async function runFab() {
   const hero = $('hero-name');
-  if (!hero.querySelector('.fab-layers')) return;
+  if (!hero.querySelector('.fab-layers')) { fabFirstDone(); return; }
   await Promise.race([document.fonts.ready, sleep(1500)]);
   await introGo;
   const steps = $('fab-steps');
@@ -177,7 +172,11 @@ async function runFab() {
     wakeIdle = resolve;
     setTimeout(resolve, ms);
   });
-  new IntersectionObserver(([e]) => (heroInView = e.isIntersecting)).observe(hero);
+  const sleepers = [];
+  const wakeView = () => { if (!document.hidden && heroInView) sleepers.splice(0).forEach((f) => f()); };
+  new IntersectionObserver(([e]) => { heroInView = e.isIntersecting; wakeView(); }).observe(hero);
+  document.addEventListener('visibilitychange', wakeView);
+  const whenHeroVisible = async () => { while (document.hidden || !heroInView) await new Promise((r) => sleepers.push(r)); };
   hero.style.cursor = 'pointer';
   hero.addEventListener('click', () => {
     if (!busy && wakeIdle) wakeIdle();
@@ -186,8 +185,9 @@ async function runFab() {
   for (let first = true; ; first = false) {
     if (!first) await resetFab(hero);
     await run(first ? FAB_LEAD_MS : FAB_REPEAT_LEAD_MS, first);
+    fabFirstDone();
     await idle(FAB_REST_MS - FAB_TAIL_MS);
-    while (document.hidden || !heroInView) await sleep(300);
+    await whenHeroVisible();
   }
 }
 
@@ -308,8 +308,8 @@ async function fillProject(die) {
     }
     await Promise.race([img.decode().catch(() => {}), sleep(1500)]);
   } else if (isSkill) {
-    photo.classList.add('glyph');
-    photo.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${categoryPath(die)}</svg>`;
+    photo.classList.add('symbol');
+    photo.innerHTML = `<span class="symnum">${pad2(projectIndex + 1)}</span><span class="sym">${esc(skillSymbol(die))}</span>`;
   } else {
     hasMedia = false;
   }
@@ -436,7 +436,7 @@ function thumbHTML(k, die) {
   const logo = !photo && k === 'experience' ? die.logo : '';
   const src = photo || logo;
   if (!src) return '';
-  return `<div class="entry-thumb${logo ? ' logo' : ''}"><img src="${esc(src)}" alt="" width="120" height="90" loading="lazy" decoding="async" onerror="this.parentNode.remove()"></div>`;
+  return `<div class="entry-thumb${logo ? ' logo' : ''}"><img data-src="${esc(src)}" alt="" width="120" height="90" decoding="async"></div>`;
 }
 
 function entryHTML(k, die) {
@@ -455,8 +455,21 @@ function sectionHTML(k) {
   return `<section class="lsec" id="list-${k}" data-k="${k}" aria-labelledby="l-${k}"><h2 id="l-${k}">${esc(w.label)}</h2>${inner}</section>`;
 }
 
-function buildList() {
+let listBuilt = false;
+function ensureList() {
+  if (listBuilt) return;
+  listBuilt = true;
   $('listview').innerHTML = glanceHTML() + keys.map(sectionHTML).join('');
+}
+
+/* list thumbnails only start loading once the list is wanted (or after the intro, when it opens first) */
+function hydrateThumbs() {
+  document.querySelectorAll('#listview img[data-src]').forEach((img) => {
+    img.loading = 'lazy';
+    img.onerror = () => img.parentNode.remove();
+    img.src = img.dataset.src;
+    img.removeAttribute('data-src');
+  });
 }
 
 /* ---------- view toggle: wafer explorer or list ---------- */
@@ -469,10 +482,21 @@ let spyTimer = 0;
 const headerBottom = () => document.querySelector('.header').getBoundingClientRect().bottom;
 
 /* wafer.js (and three.js) only load once the wafer is actually wanted */
-function loadWafer() {
+const coarsePointer = matchMedia('(hover: none) and (pointer: coarse)').matches;
+function waferGate() {
+  if (!coarsePointer || noMotion()) return Promise.resolve();
+  const near = new Promise((resolve) => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); resolve(); } }, { threshold: 0.5 });
+    io.observe($('stage3d'));
+  });
+  return Promise.race([fabFirst, near, sleep(14000)]);
+}
+function loadWafer(initial) {
   if (waferLoaded) return;
   waferLoaded = true;
-  import('./wafer.js?v=27').catch((err) => { waferLoaded = false; console.error('wafer failed to load', err); });
+  (initial ? waferGate() : Promise.resolve())
+    .then(() => import('./wafer.js?v=28'))
+    .catch((err) => { waferLoaded = false; console.error('wafer failed to load', err); });
 }
 
 function syncTabs() {
@@ -489,7 +513,8 @@ function setView(next, init) {
     try { localStorage.setItem('view', next); } catch (e) {}
     try { history.replaceState(null, '', next === 'list' ? '#list' : location.pathname + location.search); } catch (e) {}
   }
-  if (next === 'wafer') loadWafer();
+  if (next === 'wafer') loadWafer(init);
+  if (next === 'list') { ensureList(); if (!init) hydrateThumbs(); } /* on a list-first load the thumbnails wait for the intro */
   if (changed) {
     root.dispatchEvent(new CustomEvent('viewchange', { detail: next }));
     /* the page height changes with the view: keep the toolbar where the reader expects it */
@@ -541,7 +566,6 @@ function bindView() {
 }
 
 setText();
-buildList();
 bind();
 bindView();
 startIntro();
@@ -549,3 +573,7 @@ runFab();
 /* start fetching the first wafer's images now, in parallel with three.js */
 if (view === 'wafer') WAFERS[current].dies.forEach((d) => fetchImage(dieSource(current, d)));
 setView(view, true);
+/* the list is built right away when it is the first view, otherwise once the name has played */
+if (view === 'wafer') fabFirst.then(() => (window.requestIdleCallback ? requestIdleCallback(ensureList, { timeout: 3000 }) : setTimeout(ensureList, 500)));
+else fabFirst.then(hydrateThumbs);
+addEventListener('beforeprint', () => { ensureList(); hydrateThumbs(); });
