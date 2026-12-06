@@ -433,11 +433,6 @@ function bind() {
 function setCurrent(k) { current = k; }
 
 /* ---------- list view ---------- */
-function glanceHTML() {
-  const rows = (SITE.glance || []).map((r) => `<div class="grow"><dt>${esc(r.label)}</dt><dd>${richText(r.value)}</dd></div>`);
-  return `<section class="lsec" aria-labelledby="l-glance"><h2 id="l-glance">At a glance</h2><dl class="grid-dl">${rows.join('')}</dl></section>`;
-}
-
 function thumbHTML(k, die) {
   const photo = k === 'projects' ? die.image : die.image && die.image !== die.logo ? die.image : '';
   const logo = !photo && k === 'experience' ? die.logo : '';
@@ -466,7 +461,7 @@ let listBuilt = false;
 function ensureList() {
   if (listBuilt) return;
   listBuilt = true;
-  $('listview').innerHTML = glanceHTML() + keys.map(sectionHTML).join('');
+  $('listview').innerHTML = keys.map(sectionHTML).join('');
 }
 
 /* list thumbnails only start loading once the list is wanted (or after the intro, when it opens first) */

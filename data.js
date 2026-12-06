@@ -17,14 +17,7 @@ const SITE = {
   headline: "Nanotechnology Engineering @ University of Waterloo",
   summary: "I’m interested in semiconductor processes and enjoy building things from hardware, to software and UI. I have experience with semiconductor fabrication and materials characterization, and I also enjoy the business side of technology and turning technical ideas into useful products.",
   email: "camerondotel@gmail.com",
-  linkedin: "https://linkedin.com/in/cameron-loi",
-  /* List view "At a glance" rows. Edit freely; "- " starts a bullet. */
-  glance: [
-    { label: "Education", value: "Nanotechnology Engineering, University of Waterloo" },
-    { label: "Now", value: "MEMS Process Engineering Intern at C2MI (Sep 2026 - Dec 2026)" },
-    { label: "Next", value: "CMOS Sensor Characterization Intern at Teledyne DALSA (from Jan 2027)" },
-    { label: "Results", value: "- 1st of 80+ teams at the UWMCC Consulting Case Competition (SnapStyle)\n- 1st place at two hackathons in Sep 2025, $1000 each (Action-2-Action, Carter AI)" }
-  ]
+  linkedin: "https://linkedin.com/in/cameron-loi"
 };
 
 const WAFERS = {
@@ -136,7 +129,7 @@ Designed and constructed a Triboelectric Nanogenerator (TENG) that generated ele
         role: "CMOS Sensor Characterization Intern",
         period: "Jan 2027 - Present",
         image: "",
-        logo: "Teledyne.jpeg",
+        logo: "images/logos/Teledyne.jpeg",
         what: "",
         how: "",
         why: "",
